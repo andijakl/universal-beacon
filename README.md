@@ -104,6 +104,8 @@ Note: for using Apple iBeacon technology in your services (in order to make your
 | Windows 10 1809+ | `net10.0-windows10.0.19041.0` | `WindowsBluetoothPacketProvider` | Works for WinUI 3 / MAUI, WPF, WinForms and console apps. Packaged apps need the `bluetooth` device capability. |
 | Any other | `netstandard2.0` | Implement `IBluetoothPacketProvider` | Parsing and beacon management only |
 
+The platform targets are built for .NET 10 (long-term support), so the library can be used in .NET 10 apps as well as in apps for newer .NET versions.
+
 Apple platforms do not expose the Bluetooth MAC address of devices. On iOS and Mac Catalyst, the `BluetoothAddress` is a stable value derived from the system-assigned peripheral identifier.
 
 
@@ -188,7 +190,7 @@ Not using one of the supported platforms? Implement `IBluetoothPacketProvider` y
 
 ## Example App
 
-The [UniversalBeacon.Sample](https://github.com/andijakl/universal-beacon/tree/master/samples/UniversalBeacon.Sample) .NET MAUI app runs on Android, iOS, Mac Catalyst and Windows. It continuously scans for Bluetooth LE advertisements, clusters them into beacons and displays the parsed contents of all known frame types. For other devices, it shows the name, service UUIDs, manufacturer data and service data. Use the "Beacons only" switch to hide devices that aren't beacons; devices that haven't been seen for a minute are removed.
+The [UniversalBeacon.Sample](https://github.com/andijakl/universal-beacon/tree/master/samples/UniversalBeacon.Sample) .NET MAUI app (.NET 11) runs on Android, iOS, Mac Catalyst and Windows. It continuously scans for Bluetooth LE advertisements, clusters them into beacons and displays the parsed contents of all known frame types. For other devices, it shows the name, service UUIDs, manufacturer data and service data. Use the "Beacons only" switch to hide devices that aren't beacons; devices that haven't been seen for a minute are removed.
 
 Make sure your device has Bluetooth LE capable hardware and that Bluetooth is turned on. On Android, the app asks for the "Nearby devices" and location permissions.
 
@@ -198,7 +200,7 @@ The previous Windows 10 UWP example app ("Bluetooth Beacon Interactor") and the 
 
 ## Building
 
-Requirements: Windows or macOS with the .NET 10 SDK or newer (`global.json` allows newer major versions) and the MAUI workload (`dotnet workload install maui`). The library targets iOS and Mac Catalyst, so it can't be built on Linux. Building the iOS and Mac Catalyst app requires a Mac with the Xcode version matching the installed .NET for iOS workload.
+Requirements: Windows or macOS with the .NET SDK version from `global.json` (currently .NET 11; newer patch versions of the same feature band are accepted) and the MAUI workload (`dotnet workload install maui`). The library targets iOS and Mac Catalyst, so it can't be built on Linux. Building the iOS and Mac Catalyst app requires a Mac with the Xcode version matching the installed .NET for iOS workload.
 
 ```bash
 dotnet build src/UniversalBeacon.Library/UniversalBeacon.Library.csproj
@@ -207,6 +209,15 @@ dotnet pack src/UniversalBeacon.Library/UniversalBeacon.Library.csproj -c Releas
 ```
 
 Or open `UniversalBeacon.slnx` in Visual Studio 2026 or Visual Studio Code with the C# Dev Kit.
+
+### Updating the toolchain
+
+The CI builds use pinned versions, so that they don't break when new tools are released. Dependabot proposes updates for the NuGet packages, the GitHub Actions (pinned to commit SHAs) and the .NET SDK in `global.json`. Two versions in `.github/workflows/ci.yml` (and `WORKLOAD_VERSION` in `release.yml`) are updated manually, together:
+
+- `WORKLOAD_VERSION`: the .NET workload set. It must belong to the feature band of the SDK in `global.json` (e.g., 11.0.1xx). `dotnet workload search version` lists the available workload sets, `dotnet workload search version <version>` shows the iOS version they contain.
+- `XCODE_VERSION`: the Xcode version that the iOS workload of this workload set requires. It must be installed on the macOS runner image - see the image's readme in [actions/runner-images](https://github.com/actions/runner-images).
+
+If the CI build fails with "This version of .NET for iOS requires Xcode x.y", these two versions don't match.
 
 
 
@@ -234,6 +245,8 @@ dotnet add package UniversalBeaconLibrary
 * `BLEAdvertisementType.Extended` for Bluetooth 5 extended advertisements on Windows
 * Windows: advertisements with the out-of-range signal strength (-127 dBm) are ignored
 * Example app: Bluetooth capability for packaged Windows builds
+* Example app and tests use .NET 11 / MAUI 11; the library keeps targeting .NET 10
+* CI and release builds use pinned versions: .NET SDK (`global.json`), workload set, Xcode, and GitHub Actions pinned to commit SHAs - updated through Dependabot where possible
 
 ### 4.1.0 - November 2026
 * Raw advertisement details for all devices: `LocalName`, `ServiceUuids`, plus `ManufacturerDataFrame` and `ServiceDataFrame` for data that doesn't belong to a known beacon format. Note: `BeaconFrames` of devices that aren't beacons are therefore no longer empty.

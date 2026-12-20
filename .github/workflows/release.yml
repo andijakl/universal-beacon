@@ -30,6 +30,8 @@ env:
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
   TAG: ${{ inputs.tag || github.ref_name }}
+  # Pinned workload set - keep in sync with ci.yml.
+  WORKLOAD_VERSION: 11.0.101.1
 
 # A tag push and a manual run for the same tag must not create the release at the same time.
 concurrency:
@@ -44,17 +46,14 @@ jobs:
       contents: write # Create the GitHub release
       id-token: write # Request the OIDC token for Trusted Publishing
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: refs/tags/${{ env.TAG }}
 
-      - uses: actions/setup-dotnet@v6
+      # The SDK version is pinned in the global.json of the released tag.
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          # The newest SDK (selected through global.json "latestMajor") builds the .NET 10 targets;
-          # .NET 10 provides the runtime for the tests.
-          dotnet-version: |
-            10.0.x
-            11.0.x
+          global-json-file: global.json
 
       - name: Get version from tag
         id: version
@@ -67,7 +66,18 @@ jobs:
           "version=$version" >> $env:GITHUB_OUTPUT
 
       - name: Install workloads
-        run: dotnet workload install maui
+        shell: pwsh
+        run: |
+          # The pinned workload set only fits the SDK feature band it was released for. Releasing an
+          # older tag, which pins a different SDK, uses the latest workloads for that SDK instead.
+          $sdk = dotnet --version
+          if ($sdk.Substring(0, 6) -eq $env:WORKLOAD_VERSION.Substring(0, 6)) {
+            dotnet workload install maui --version $env:WORKLOAD_VERSION
+          } else {
+            Write-Warning "SDK $sdk does not match the pinned workload set $env:WORKLOAD_VERSION - installing the latest workloads."
+            dotnet workload install maui
+          }
+          if ($LASTEXITCODE -ne 0) { throw "Installing the workloads failed." }
 
       - name: Test
         run: dotnet test --project tests/UniversalBeacon.Library.Tests/UniversalBeacon.Library.Tests.csproj -c Release
@@ -75,7 +85,7 @@ jobs:
       - name: Pack
         run: dotnet pack src/UniversalBeacon.Library/UniversalBeacon.Library.csproj -c Release -o artifacts -p:Version=${{ steps.version.outputs.version }}
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nuget-${{ steps.version.outputs.version }}
           path: artifacts/*
@@ -83,7 +93,7 @@ jobs:
       # Request the short-lived API key right before pushing - it is valid for one hour.
       - name: NuGet login
         id: login
-        uses: NuGet/login@v1
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
         with:
           user: ${{ secrets.NUGET_USER }}
 
