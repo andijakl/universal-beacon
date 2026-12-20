@@ -72,10 +72,10 @@ jobs:
           # older tag, which pins a different SDK, uses the latest workloads for that SDK instead.
           $sdk = dotnet --version
           if ($sdk.Substring(0, 6) -eq $env:WORKLOAD_VERSION.Substring(0, 6)) {
-            dotnet workload install maui --version $env:WORKLOAD_VERSION
+            dotnet workload install maui macos --version $env:WORKLOAD_VERSION
           } else {
             Write-Warning "SDK $sdk does not match the pinned workload set $env:WORKLOAD_VERSION - installing the latest workloads."
-            dotnet workload install maui
+            dotnet workload install maui macos
           }
           if ($LASTEXITCODE -ne 0) { throw "Installing the workloads failed." }
 

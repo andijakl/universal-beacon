@@ -84,6 +84,28 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void Clear() => _beaconManager.Clear();
 
+    /// <summary>
+    /// Export the devices shown in the list as JSON file and open the share dialog.
+    /// </summary>
+    [RelayCommand]
+    private async Task ExportAsync()
+    {
+        if (VisibleBeacons.Count == 0)
+        {
+            Status = "No devices to export yet.";
+            return;
+        }
+
+        try
+        {
+            await BeaconExporter.ShareAsync(VisibleBeacons.ToList());
+        }
+        catch (Exception ex)
+        {
+            Status = $"Export failed: {ex.Message}";
+        }
+    }
+
     partial void OnShowBeaconsOnlyChanged(bool value) => RebuildVisibleBeacons();
 
     private void SetScanning(bool scanning)

@@ -155,11 +155,12 @@
 
     <Grid RowDefinitions="Auto,Auto,*" Padding="16" RowSpacing="12">
 
-        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="8">
             <Image Source="beacon_logo.png" HeightRequest="40" WidthRequest="40" />
             <Label Grid.Column="1" Text="Bluetooth Beacons" FontSize="22" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
-            <Button Grid.Column="2" Text="Clear" Command="{Binding ClearCommand}" />
-            <Button Grid.Column="3" Text="{Binding StartStopText}" Command="{Binding StartStopCommand}" />
+            <Button Grid.Column="2" Text="Export" Command="{Binding ExportCommand}" />
+            <Button Grid.Column="3" Text="Clear" Command="{Binding ClearCommand}" />
+            <Button Grid.Column="4" Text="{Binding StartStopText}" Command="{Binding StartStopCommand}" />
         </Grid>
 
         <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">

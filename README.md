@@ -1,6 +1,6 @@
 # Universal Bluetooth Beacon Library
 
-Manage Bluetooth® Beacons through a cross-platform .NET library. Get details for the open Eddystone™ Bluetooth beacon format from Google, as well as beacons comparable to Apple® iBeacon™. Includes ready-to-use Bluetooth scanning for Android, iOS, Mac Catalyst and Windows - works great with .NET MAUI. The platform-independent parsing is available for every platform compatible to .NET Standard 2.0.
+Manage Bluetooth® Beacons through a cross-platform .NET library. Get details for the open Eddystone™ Bluetooth beacon format from Google, as well as beacons comparable to Apple® iBeacon™. Includes ready-to-use Bluetooth scanning for Android, iOS, Mac Catalyst, macOS and Windows - works great with .NET MAUI. The platform-independent parsing is available for every platform compatible to .NET Standard 2.0.
 
 Directly use the received Bluetooth Low Energy Advertisement notifications from the base operating system and let the library take care of the rest for you. It extracts, combines and updates unique beacons, associates individual frames to the beacons and parses their contents - e.g., the beacon IDs, URLs or telemetry information like temperature or battery voltage.
 
@@ -43,7 +43,7 @@ Note: for using Apple iBeacon technology in your services (in order to make your
 
 ## Feature Overview
 
-- Ready-to-use Bluetooth LE scanning for Android, iOS, Mac Catalyst and Windows
+- Ready-to-use Bluetooth LE scanning for Android, iOS, Mac Catalyst, macOS and Windows
 - Clusters based on Bluetooth MAC address and keeps frame types up to date with the latest information
 - Retrieve Bluetooth address (MAC), signal strength (RSSI) and latest update timestamp for each beacon
 - Beacon management that can process the advertisements on the UI thread, so that the beacon list can be bound to the UI directly
@@ -88,6 +88,7 @@ Note: for using Apple iBeacon technology in your services (in order to make your
 
 **iBeacon:** the advertisement format has not changed. However, the platforms restrict access:
 - **iOS** does not deliver iBeacon advertisements to apps through CoreBluetooth. iBeacons can only be detected through Apple's Core Location APIs, for UUIDs known in advance. Eddystone and other beacons work through this library on iOS.
+- **macOS** reportedly does deliver iBeacon advertisements through CoreBluetooth, unlike iOS. This is not verified for the library yet - feedback is welcome.
 - **Android 12+** filters some beacons (including iBeacons) from scan results if the app declares the `BLUETOOTH_SCAN` permission with the `neverForLocation` flag. Don't use that flag when you need to detect beacons.
 - **Android** only delivers scan results while the location services are turned on (unless the app uses `neverForLocation`). The provider checks this and reports `LocationServicesDisabled` through `WatcherStopped`. The check is skipped automatically if your app declares `neverForLocation`; `CheckLocationServices = false` turns it off completely. Android also silently limits scanning: an app that starts more than 5 scans within 30 seconds gets no results for a while, and scans without filters pause while the screen is off.
 - **Windows** delivers all advertisements.
@@ -101,12 +102,13 @@ Note: for using Apple iBeacon technology in your services (in order to make your
 | Android 9+ | `net10.0-android` | `AndroidBluetoothPacketProvider` | Requires `BLUETOOTH_SCAN` (Android 12+), `BLUETOOTH` + `BLUETOOTH_ADMIN` (up to Android 11) and `ACCESS_FINE_LOCATION` permissions |
 | iOS 15+ | `net10.0-ios` | `CocoaBluetoothPacketProvider` | Requires `NSBluetoothAlwaysUsageDescription` in Info.plist. No iBeacons (see above). |
 | Mac Catalyst 15+ | `net10.0-maccatalyst` | `CocoaBluetoothPacketProvider` | Requires `NSBluetoothAlwaysUsageDescription`, plus the `com.apple.security.device.bluetooth` entitlement when sandboxed |
+| macOS 12+ | `net10.0-macos` | `CocoaBluetoothPacketProvider` | For native macOS apps (AppKit, Avalonia, Uno, ...). Same requirements as Mac Catalyst. |
 | Windows 10 1809+ | `net10.0-windows10.0.19041.0` | `WindowsBluetoothPacketProvider` | Works for WinUI 3 / MAUI, WPF, WinForms and console apps. Packaged apps need the `bluetooth` device capability. |
 | Any other | `netstandard2.0` | Implement `IBluetoothPacketProvider` | Parsing and beacon management only |
 
 The platform targets are built for .NET 10 (long-term support), so the library can be used in .NET 10 apps as well as in apps for newer .NET versions.
 
-Apple platforms do not expose the Bluetooth MAC address of devices. On iOS and Mac Catalyst, the `BluetoothAddress` is a stable value derived from the system-assigned peripheral identifier.
+Apple platforms do not expose the Bluetooth MAC address of devices. On iOS, Mac Catalyst and macOS, the `BluetoothAddress` is a stable value derived from the system-assigned peripheral identifier.
 
 
 
@@ -190,7 +192,7 @@ Not using one of the supported platforms? Implement `IBluetoothPacketProvider` y
 
 ## Example App
 
-The [UniversalBeacon.Sample](https://github.com/andijakl/universal-beacon/tree/master/samples/UniversalBeacon.Sample) .NET MAUI app (.NET 11) runs on Android, iOS, Mac Catalyst and Windows. It continuously scans for Bluetooth LE advertisements, clusters them into beacons and displays the parsed contents of all known frame types. For other devices, it shows the name, service UUIDs, manufacturer data and service data. Use the "Beacons only" switch to hide devices that aren't beacons; devices that haven't been seen for a minute are removed.
+The [UniversalBeacon.Sample](https://github.com/andijakl/universal-beacon/tree/master/samples/UniversalBeacon.Sample) .NET MAUI app (.NET 11) runs on Android, iOS, Mac Catalyst and Windows. It continuously scans for Bluetooth LE advertisements, clusters them into beacons and displays the parsed contents of all known frame types. For other devices, it shows the name, service UUIDs, manufacturer data and service data. Use the "Beacons only" switch to hide devices that aren't beacons; devices that haven't been seen for a minute are removed. "Export" saves the shown devices with all parsed values and raw data as JSON file and opens the share dialog.
 
 Make sure your device has Bluetooth LE capable hardware and that Bluetooth is turned on. On Android, the app asks for the "Nearby devices" and location permissions.
 
@@ -209,6 +211,8 @@ dotnet pack src/UniversalBeacon.Library/UniversalBeacon.Library.csproj -c Releas
 ```
 
 Or open `UniversalBeacon.slnx` in Visual Studio 2026 or Visual Studio Code with the C# Dev Kit.
+
+The native macOS target (`net10.0-macos`) needs the `macos` workload, which isn't part of the MAUI workload. It is always built in CI; to build it locally, run `dotnet workload install macos` and add `-p:IncludeMacOS=true`.
 
 ### Updating the toolchain
 
@@ -232,6 +236,10 @@ dotnet add package UniversalBeaconLibrary
 
 
 ## Version History
+
+### 4.3.0 - unreleased
+* New native macOS target (`net10.0-macos`) with the CoreBluetooth-based `CocoaBluetoothPacketProvider`, for AppKit, Avalonia or Uno apps
+* Example app: export the shown devices with all parsed values and raw data as JSON file
 
 ### 4.2.0 - December 2026
 * Android: the minimum supported version is now Android 9 (API 28)
