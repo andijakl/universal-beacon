@@ -233,7 +233,7 @@ dotnet add package UniversalBeaconLibrary
 
 ## Version History
 
-### 4.2.0 - unreleased
+### 4.2.0 - December 2026
 * Android: the minimum supported version is now Android 9 (API 28)
 * Fix Windows: calling `Start()` right after `Stop()` did not restart scanning; `Dispose()` now raises `WatcherStopped`
 * Fix Windows: AD structures other than service data (e.g., service UUID lists) could be parsed as bogus Eddystone frames
