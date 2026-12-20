@@ -29,6 +29,17 @@ internal sealed class BLEScanCallback : ScanCallback
     public event EventHandler<BLEAdvertisementPacketArgs>? AdvertisementPacketReceived;
     public event EventHandler<ScanFailure>? ScanFailed;
 
+    public BLEScanCallback()
+    {
+    }
+
+    // Required by .NET for Android to re-create the managed peer, e.g., for results
+    // that Android delivers after the provider was disposed.
+    private BLEScanCallback(IntPtr handle, JniHandleOwnership transfer)
+        : base(handle, transfer)
+    {
+    }
+
     public override void OnScanFailed([GeneratedEnum] ScanFailure errorCode)
     {
         base.OnScanFailed(errorCode);
@@ -68,7 +79,7 @@ internal sealed class BLEScanCallback : ScanCallback
         var ageInNanos = SystemClock.ElapsedRealtimeNanos() - result.TimestampNanos;
         var timestamp = DateTimeOffset.Now - TimeSpan.FromTicks(Math.Max(0, ageInNanos / 100));
 
-        var connectable = !OperatingSystem.IsAndroidVersionAtLeast(26) || result.IsConnectable;
+        var connectable = result.IsConnectable;
 
         return new BLEAdvertisementPacket
         {

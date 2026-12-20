@@ -126,7 +126,7 @@ public class ProximityBeaconFrame : BeaconFrameBase
     /// </summary>
     public void ParsePayload()
     {
-        var payload = Payload;
+        var payload = _payload;
         if (payload == null || !IsValid()) return;
 
         var newUuid = ByteHelpers.GuidFromBigEndian(payload, 2);
@@ -171,20 +171,17 @@ public class ProximityBeaconFrame : BeaconFrameBase
         ByteHelpers.WriteUInt16BigEndian(payload, 20, _minor);
         payload[22] = (byte)_txPower;
         _payload = payload;
+        OnPropertyChanged(nameof(Payload));
     }
 
-    public override void Update(BeaconFrameBase otherFrame)
-    {
-        base.Update(otherFrame);
-        ParsePayload();
-    }
+    protected override void OnPayloadUpdated() => ParsePayload();
 
     /// <summary>
     /// Checks the data type, data length and payload length.
     /// </summary>
     public override bool IsValid()
     {
-        var payload = Payload;
+        var payload = _payload;
         return payload != null &&
                payload.Length >= PayloadLength &&
                payload[0] == DataType &&

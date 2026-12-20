@@ -46,7 +46,7 @@ Note: for using Apple iBeacon technology in your services (in order to make your
 - Ready-to-use Bluetooth LE scanning for Android, iOS, Mac Catalyst and Windows
 - Clusters based on Bluetooth MAC address and keeps frame types up to date with the latest information
 - Retrieve Bluetooth address (MAC), signal strength (RSSI) and latest update timestamp for each beacon
-- Thread-safe beacon management, optionally on the UI thread for data binding
+- Beacon management that can process the advertisements on the UI thread, so that the beacon list can be bound to the UI directly
 - Parses individual advertisement frame contents
 - Eddystone UID frame:
   - Ranging data
@@ -89,6 +89,7 @@ Note: for using Apple iBeacon technology in your services (in order to make your
 **iBeacon:** the advertisement format has not changed. However, the platforms restrict access:
 - **iOS** does not deliver iBeacon advertisements to apps through CoreBluetooth. iBeacons can only be detected through Apple's Core Location APIs, for UUIDs known in advance. Eddystone and other beacons work through this library on iOS.
 - **Android 12+** filters some beacons (including iBeacons) from scan results if the app declares the `BLUETOOTH_SCAN` permission with the `neverForLocation` flag. Don't use that flag when you need to detect beacons.
+- **Android** only delivers scan results while the location services are turned on (unless the app uses `neverForLocation`). The provider checks this and reports `LocationServicesDisabled` through `WatcherStopped`. The check is skipped automatically if your app declares `neverForLocation`; `CheckLocationServices = false` turns it off completely. Android also silently limits scanning: an app that starts more than 5 scans within 30 seconds gets no results for a while, and scans without filters pause while the screen is off.
 - **Windows** delivers all advertisements.
 
 
@@ -97,11 +98,13 @@ Note: for using Apple iBeacon technology in your services (in order to make your
 
 | Platform | Target framework | Packet provider | Notes |
 |---|---|---|---|
-| Android 5.0+ | `net10.0-android` | `AndroidBluetoothPacketProvider` | Requires `BLUETOOTH_SCAN` (Android 12+) and `ACCESS_FINE_LOCATION` permissions |
+| Android 9+ | `net10.0-android` | `AndroidBluetoothPacketProvider` | Requires `BLUETOOTH_SCAN` (Android 12+), `BLUETOOTH` + `BLUETOOTH_ADMIN` (up to Android 11) and `ACCESS_FINE_LOCATION` permissions |
 | iOS 15+ | `net10.0-ios` | `CocoaBluetoothPacketProvider` | Requires `NSBluetoothAlwaysUsageDescription` in Info.plist. No iBeacons (see above). |
 | Mac Catalyst 15+ | `net10.0-maccatalyst` | `CocoaBluetoothPacketProvider` | Requires `NSBluetoothAlwaysUsageDescription`, plus the `com.apple.security.device.bluetooth` entitlement when sandboxed |
 | Windows 10 1809+ | `net10.0-windows10.0.19041.0` | `WindowsBluetoothPacketProvider` | Works for WinUI 3 / MAUI, WPF, WinForms and console apps. Packaged apps need the `bluetooth` device capability. |
 | Any other | `netstandard2.0` | Implement `IBluetoothPacketProvider` | Parsing and beacon management only |
+
+The platform targets are built for .NET 10 (long-term support), so the library can be used in .NET 10 apps as well as in apps for newer .NET versions.
 
 Apple platforms do not expose the Bluetooth MAC address of devices. On iOS and Mac Catalyst, the `BluetoothAddress` is a stable value derived from the system-assigned peripheral identifier.
 
@@ -177,7 +180,9 @@ The `BluetoothBeacons` collection of the `BeaconManager`, as well as all beacons
 
 The manager collects all Bluetooth LE devices, not only beacons. Devices that don't match a known beacon format have the `BeaconType` `Unknown`; their `LocalName`, `ServiceUuids` as well as `ManufacturerDataFrame` and `ServiceDataFrame` frames give access to the raw advertisement contents. Most phones, laptops and headphones change their Bluetooth address regularly for privacy - remove stale devices regularly if you show all devices.
 
-The provider reports errors - e.g., if Bluetooth is turned off or the user denied access - through its `WatcherStopped` event.
+The provider reports errors - e.g., if Bluetooth is turned off or the user denied access - through its `WatcherStopped` event. After an error, call `Start()` again to resume scanning.
+
+Note: `BeaconAdded` is raised for the first advertisement of a new device, so `BeaconFrames` only contains the frames of that advertisement. Further frames are added to the `BeaconFrames` collection as they are received.
 
 Not using one of the supported platforms? Implement `IBluetoothPacketProvider` yourself. If your platform gives you the raw advertising data, `BLEAdvertisement.Parse()` converts it for the library.
 
@@ -185,7 +190,7 @@ Not using one of the supported platforms? Implement `IBluetoothPacketProvider` y
 
 ## Example App
 
-The [UniversalBeacon.Sample](samples/UniversalBeacon.Sample) .NET MAUI app runs on Android, iOS, Mac Catalyst and Windows. It continuously scans for Bluetooth LE advertisements, clusters them into beacons and displays the parsed contents of all known frame types. For other devices, it shows the name, service UUIDs, manufacturer data and service data. Use the "Beacons only" switch to hide devices that aren't beacons; devices that haven't been seen for a minute are removed.
+The [UniversalBeacon.Sample](https://github.com/andijakl/universal-beacon/tree/master/samples/UniversalBeacon.Sample) .NET MAUI app (.NET 11) runs on Android, iOS, Mac Catalyst and Windows. It continuously scans for Bluetooth LE advertisements, clusters them into beacons and displays the parsed contents of all known frame types. For other devices, it shows the name, service UUIDs, manufacturer data and service data. Use the "Beacons only" switch to hide devices that aren't beacons; devices that haven't been seen for a minute are removed.
 
 Make sure your device has Bluetooth LE capable hardware and that Bluetooth is turned on. On Android, the app asks for the "Nearby devices" and location permissions.
 
@@ -195,7 +200,7 @@ The previous Windows 10 UWP example app ("Bluetooth Beacon Interactor") and the 
 
 ## Building
 
-Requirements: .NET 10 SDK with the MAUI workload (`dotnet workload install maui`). Building the iOS and Mac Catalyst app requires a Mac with Xcode.
+Requirements: Windows or macOS with the .NET SDK version from `global.json` (currently .NET 11; newer patch versions of the same feature band are accepted) and the MAUI workload (`dotnet workload install maui`). The library targets iOS and Mac Catalyst, so it can't be built on Linux. Building the iOS and Mac Catalyst app requires a Mac with the Xcode version matching the installed .NET for iOS workload.
 
 ```bash
 dotnet build src/UniversalBeacon.Library/UniversalBeacon.Library.csproj
@@ -204,6 +209,15 @@ dotnet pack src/UniversalBeacon.Library/UniversalBeacon.Library.csproj -c Releas
 ```
 
 Or open `UniversalBeacon.slnx` in Visual Studio 2026 or Visual Studio Code with the C# Dev Kit.
+
+### Updating the toolchain
+
+The CI builds use pinned versions, so that they don't break when new tools are released. Dependabot proposes updates for the NuGet packages, the GitHub Actions (pinned to commit SHAs) and the .NET SDK in `global.json`. Two versions in `.github/workflows/ci.yml` (and `WORKLOAD_VERSION` in `release.yml`) are updated manually, together:
+
+- `WORKLOAD_VERSION`: the .NET workload set. It must belong to the feature band of the SDK in `global.json` (e.g., 11.0.1xx). `dotnet workload search version` lists the available workload sets, `dotnet workload search version <version>` shows the iOS version they contain.
+- `XCODE_VERSION`: the Xcode version that the iOS workload of this workload set requires. It must be installed on the macOS runner image - see the image's readme in [actions/runner-images](https://github.com/actions/runner-images).
+
+If the CI build fails with "This version of .NET for iOS requires Xcode x.y", these two versions don't match.
 
 
 
@@ -219,7 +233,25 @@ dotnet add package UniversalBeaconLibrary
 
 ## Version History
 
-### 4.1.0 - 2026
+### 4.2.0 - unreleased
+* Android: the minimum supported version is now Android 9 (API 28)
+* Fix Windows: calling `Start()` right after `Stop()` did not restart scanning; `Dispose()` now raises `WatcherStopped`
+* Fix Windows: AD structures other than service data (e.g., service UUID lists) could be parsed as bogus Eddystone frames
+* Fix Android: Bluetooth turned off while scanning is now reported through `WatcherStopped`; scanning can be restarted after scan errors; permission errors no longer throw from `Start()`; no results are delivered after `Stop()`
+* Fix: 32- and 128-bit service data starting with the bytes AA FE was detected as Eddystone
+* Fix: `BeaconManager` could update a beacon that the app had removed from `BluetoothBeacons`
+* Frames raise PropertyChanged for `Payload` after all parsed properties are updated, and also when a setter changes the payload. Derived frame classes parse in the new `OnPayloadUpdated()` method.
+* `UrlEddystoneFrame` only encodes URLs with printable ASCII characters and at most 17 bytes; UID IDs with the wrong length are stored as null; NaN temperatures are encoded as "not supported"
+* The raw data kept per device is limited (32 service UUIDs and 32 manufacturer / service data frames)
+* Android: turned off location services are reported through `WatcherStopped` with the new error code `LocationServicesDisabled` - when starting and while scanning. Skipped automatically for apps that declare `neverForLocation`; `AndroidBluetoothPacketProvider.CheckLocationServices` turns it off.
+* The byte array properties of frames (`Payload`, `NamespaceId`, `InstanceId`, `EphemeralIdentifier`, `EncryptedData`) return copies, so modifying them can't put a frame into an inconsistent state
+* `BLEAdvertisementType.Extended` for Bluetooth 5 extended advertisements on Windows
+* Windows: advertisements with the out-of-range signal strength (-127 dBm) are ignored
+* Example app: Bluetooth capability for packaged Windows builds
+* Example app and tests use .NET 11 / MAUI 11; the library keeps targeting .NET 10
+* CI and release builds use pinned versions: .NET SDK (`global.json`), workload set, Xcode, and GitHub Actions pinned to commit SHAs - updated through Dependabot where possible
+
+### 4.1.0 - November 2026
 * Raw advertisement details for all devices: `LocalName`, `ServiceUuids`, plus `ManufacturerDataFrame` and `ServiceDataFrame` for data that doesn't belong to a known beacon format. Note: `BeaconFrames` of devices that aren't beacons are therefore no longer empty.
 * Eddystone frames are also parsed for beacons that alternate between iBeacon and Eddystone advertisements
 * `Beacon.BeaconType` raises change notifications; new `BluetoothUuids` helper to format 16- and 32-bit UUIDs

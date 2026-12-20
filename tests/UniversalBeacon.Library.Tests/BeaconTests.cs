@@ -64,7 +64,7 @@ public class BeaconTests
     [Fact]
     public void OtherAdvertisement_RemainsUnknownButKeepsRawData()
     {
-        // The test beacon from the question: service UUID 0x4664, company ID 0x9999, data A1B2
+        // Example test beacon: service UUID 0x4664, company ID 0x9999, data A1B2
         var raw = Concat(
             AdStructure(0x01, [0x06]),
             AdStructure(0x03, Hex("6446")),

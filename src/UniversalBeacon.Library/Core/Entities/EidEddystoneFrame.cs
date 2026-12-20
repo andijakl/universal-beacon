@@ -60,7 +60,7 @@ public class EidEddystoneFrame : BeaconFrameBase
     /// </summary>
     public byte[]? EphemeralIdentifier
     {
-        get => _ephemeralIdentifier;
+        get => ByteHelpers.CopyOrNull(_ephemeralIdentifier);
         set
         {
             if (value is not { Length: EphemeralIdentifierLength }) value = null;
@@ -76,7 +76,7 @@ public class EidEddystoneFrame : BeaconFrameBase
     /// Ephemeral identifier formatted as upper-case hex string.
     /// </summary>
     public string EphemeralIdentifierAsString =>
-        EphemeralIdentifier == null ? string.Empty : ByteHelpers.ToHex(EphemeralIdentifier, 0, EphemeralIdentifier.Length);
+        _ephemeralIdentifier == null ? string.Empty : ByteHelpers.ToHex(_ephemeralIdentifier, 0, _ephemeralIdentifier.Length);
 
     /// <summary>
     /// Create new instance of the EID Eddystone frame based on the provided payload.
@@ -109,7 +109,7 @@ public class EidEddystoneFrame : BeaconFrameBase
     /// </summary>
     public void ParsePayload()
     {
-        var payload = Payload;
+        var payload = _payload;
         if (payload == null || !IsValid()) return;
 
         var newRangingData = (sbyte)payload[BeaconFrameHelper.EddystoneHeaderSize];
@@ -136,6 +136,7 @@ public class EidEddystoneFrame : BeaconFrameBase
         if (_ephemeralIdentifier is not { Length: EphemeralIdentifierLength })
         {
             _payload = null;
+            OnPropertyChanged(nameof(Payload));
             return;
         }
 
@@ -145,18 +146,13 @@ public class EidEddystoneFrame : BeaconFrameBase
         payload[BeaconFrameHelper.EddystoneHeaderSize] = (byte)_rangingData;
         Buffer.BlockCopy(_ephemeralIdentifier, 0, payload, EphemeralIdentifierOffset, EphemeralIdentifierLength);
         _payload = payload;
+        OnPropertyChanged(nameof(Payload));
     }
 
     /// <summary>
-    /// Update the information stored in this frame with the information from the other frame.
+    /// Parse the new payload after Update() replaced it with the payload of a newly received frame.
     /// </summary>
-    /// <param name="otherFrame">Frame to use as source for updating the information in this beacon
-    /// frame.</param>
-    public override void Update(BeaconFrameBase otherFrame)
-    {
-        base.Update(otherFrame);
-        ParsePayload();
-    }
+    protected override void OnPayloadUpdated() => ParsePayload();
 
     /// <summary>
     /// Check if the contents of this frame are generally valid.
@@ -165,7 +161,7 @@ public class EidEddystoneFrame : BeaconFrameBase
     /// <returns>True if the frame is a valid Eddystone EID frame.</returns>
     public override bool IsValid()
     {
-        var payload = Payload;
+        var payload = _payload;
         if (payload == null) return false;
         if (payload.GetEddystoneFrameType() != BeaconFrameHelper.EddystoneFrameType.EidFrameType) return false;
 

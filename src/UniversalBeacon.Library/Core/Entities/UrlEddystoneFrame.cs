@@ -36,6 +36,11 @@ public class UrlEddystoneFrame : BeaconFrameBase
     private const int UrlSchemeOffset = BeaconFrameHelper.EddystoneHeaderSize + 1;
     private const int EncodedUrlOffset = UrlSchemeOffset + 1;
 
+    /// <summary>
+    /// Maximum length of the encoded URL (after the scheme byte) according to the specification.
+    /// </summary>
+    private const int MaxEncodedUrlLength = 17;
+
     private static readonly string[] UrlCodes =
     [
         ".com/", ".org/", ".edu/", ".net/", ".info/", ".biz/", ".gov/",
@@ -68,6 +73,8 @@ public class UrlEddystoneFrame : BeaconFrameBase
 
     /// <summary>
     /// The complete URL, including the scheme prefix (e.g., https://).
+    /// If the URL can't be encoded - unsupported scheme, characters other than printable ASCII,
+    /// or more than 17 bytes after encoding - the Payload is null.
     /// </summary>
     public string? CompleteUrl
     {
@@ -110,7 +117,7 @@ public class UrlEddystoneFrame : BeaconFrameBase
     /// </summary>
     public void ParsePayload()
     {
-        var payload = Payload;
+        var payload = _payload;
         if (payload == null || !IsValid()) return;
 
         var newRangingData = (sbyte)payload[BeaconFrameHelper.EddystoneHeaderSize];
@@ -139,6 +146,7 @@ public class UrlEddystoneFrame : BeaconFrameBase
         {
             // Only URLs starting with one of the defined schemes can be encoded.
             _payload = null;
+            OnPropertyChanged(nameof(Payload));
             return;
         }
 
@@ -147,8 +155,12 @@ public class UrlEddystoneFrame : BeaconFrameBase
         ms.Write(header, 0, header.Length);
         ms.WriteByte((byte)_rangingData);
         ms.WriteByte(urlScheme.Value);
-        EncodeUrlToStream(url, UrlSchemes[urlScheme.Value].Length, ms);
-        _payload = ms.ToArray();
+        var encoded = EncodeUrlToStream(url, UrlSchemes[urlScheme.Value].Length, ms);
+
+        // The URL can only contain printable ASCII characters (others are reserved for expansion
+        // codes) and the encoded URL is limited to 17 bytes by the specification.
+        _payload = encoded && ms.Length - EncodedUrlOffset <= MaxEncodedUrlLength ? ms.ToArray() : null;
+        OnPropertyChanged(nameof(Payload));
     }
 
     private static byte? EncodeUrlScheme(string url)
@@ -164,7 +176,8 @@ public class UrlEddystoneFrame : BeaconFrameBase
         return null;
     }
 
-    private static void EncodeUrlToStream(string url, int pos, Stream ms)
+    /// <returns>False if the URL contains characters that can't be encoded.</returns>
+    private static bool EncodeUrlToStream(string url, int pos, Stream ms)
     {
         while (pos < url.Length)
         {
@@ -172,8 +185,10 @@ public class UrlEddystoneFrame : BeaconFrameBase
             if (code == null)
             {
                 // No expansion code at this position - write the character itself.
-                var curCharBytes = Encoding.ASCII.GetBytes(url.Substring(pos, 1));
-                ms.Write(curCharBytes, 0, curCharBytes.Length);
+                // Only printable ASCII is allowed: 0x00 - 0x20 and 0x7F - 0xFF are expansion codes or reserved.
+                var c = url[pos];
+                if (c <= 0x20 || c >= 0x7F) return false;
+                ms.WriteByte((byte)c);
                 pos++;
             }
             else
@@ -182,6 +197,7 @@ public class UrlEddystoneFrame : BeaconFrameBase
                 pos += UrlCodes[code.Value].Length;
             }
         }
+        return true;
     }
 
     /// <summary>
@@ -234,15 +250,9 @@ public class UrlEddystoneFrame : BeaconFrameBase
     }
 
     /// <summary>
-    /// Update the information stored in this frame with the information from the other frame.
+    /// Parse the new payload after Update() replaced it with the payload of a newly received frame.
     /// </summary>
-    /// <param name="otherFrame">Frame to use as source for updating the information in this beacon
-    /// frame.</param>
-    public override void Update(BeaconFrameBase otherFrame)
-    {
-        base.Update(otherFrame);
-        ParsePayload();
-    }
+    protected override void OnPayloadUpdated() => ParsePayload();
 
     /// <summary>
     /// Check if the contents of this frame are generally valid.
@@ -251,7 +261,7 @@ public class UrlEddystoneFrame : BeaconFrameBase
     /// <returns>True if the frame is a valid Eddystone URL frame.</returns>
     public override bool IsValid()
     {
-        var payload = Payload;
+        var payload = _payload;
         if (payload == null) return false;
         if (payload.GetEddystoneFrameType() != BeaconFrameHelper.EddystoneFrameType.UrlFrameType) return false;
 

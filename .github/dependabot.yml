@@ -10,13 +10,24 @@ updates:
       xunit:
         patterns: [ "xunit*" ]
     ignore:
-      # Major versions of these packages require a new .NET version (e.g., MAUI 11 requires
-      # net11.0 target frameworks). Update them together with the target frameworks.
+      # Major versions of these packages require a new .NET version (e.g., MAUI 12 requires
+      # net12.0 target frameworks). Update them together with the target frameworks.
       - dependency-name: "Microsoft.Maui.*"
         update-types: [ "version-update:semver-major" ]
       - dependency-name: "Microsoft.Extensions.*"
         update-types: [ "version-update:semver-major" ]
 
+  # The .NET SDK version pinned in global.json. When the SDK feature band changes (e.g., 11.0.1xx to
+  # 11.0.2xx), also update WORKLOAD_VERSION and XCODE_VERSION in the workflows.
+  - package-ecosystem: dotnet-sdk
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: "*"
+        update-types: [ "version-update:semver-major" ]
+
+  # Actions are pinned to commit SHAs; Dependabot updates the SHA and the version comment.
   - package-ecosystem: github-actions
     directory: /
     schedule:

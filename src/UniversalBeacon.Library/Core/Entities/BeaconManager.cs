@@ -20,6 +20,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using UniversalBeacon.Library.Core.Interfaces;
 using UniversalBeacon.Library.Core.Interop;
 
@@ -50,9 +51,26 @@ public class BeaconManager : IDisposable
     ///
     /// The collection is modified on the thread that handles received advertisements:
     /// supply an invokeAction to the constructor to modify it on the UI thread
-    /// if you bind it to the UI.
+    /// if you bind it to the UI. Without an invokeAction, it is modified on the provider's
+    /// callback thread - don't enumerate it concurrently from other threads.
     /// </summary>
-    public ObservableCollection<Beacon> BluetoothBeacons { get; set; } = [];
+    public ObservableCollection<Beacon> BluetoothBeacons
+    {
+        get => _bluetoothBeacons;
+        set
+        {
+            if (value == null) throw new ArgumentNullException(nameof(value));
+            lock (_lock)
+            {
+                ((INotifyPropertyChanged)_bluetoothBeacons).PropertyChanged -= OnBeaconsPropertyChanged;
+                _bluetoothBeacons = value;
+                ((INotifyPropertyChanged)_bluetoothBeacons).PropertyChanged += OnBeaconsPropertyChanged;
+                _lookupValid = false;
+            }
+        }
+    }
+
+    private ObservableCollection<Beacon> _bluetoothBeacons = [];
 
     /// <summary>
     /// Provider that emits events whenever new Bluetooth advertisement packets have been received.
@@ -66,7 +84,15 @@ public class BeaconManager : IDisposable
     private readonly Action<Action>? _invokeAction;
 
     private readonly object _lock = new();
+
+    /// <summary>
+    /// Fast lookup of the beacons in <see cref="BluetoothBeacons"/> by their address.
+    /// Rebuilt whenever the app modifies the collection.
+    /// </summary>
     private readonly Dictionary<ulong, Beacon> _beaconsByAddress = [];
+    private bool _lookupValid = true;
+    private bool _modifyingCollection;
+    private int _ownItemChanges;
     private bool _disposed;
 
     /// <summary>
@@ -81,6 +107,7 @@ public class BeaconManager : IDisposable
     {
         _provider = provider ?? throw new ArgumentNullException(nameof(provider));
         _invokeAction = invokeAction;
+        ((INotifyPropertyChanged)_bluetoothBeacons).PropertyChanged += OnBeaconsPropertyChanged;
         _provider.AdvertisementPacketReceived += OnAdvertisementPacketReceived;
     }
 
@@ -102,6 +129,8 @@ public class BeaconManager : IDisposable
 
     /// <summary>
     /// Remove all beacons that have not sent an advertisement within the specified time span.
+    /// Call this on the thread that modifies <see cref="BluetoothBeacons"/> - with an invokeAction
+    /// for the UI thread, call it on the UI thread.
     /// </summary>
     /// <param name="maxAge">Maximum time since the last received advertisement.</param>
     /// <returns>Number of removed beacons.</returns>
@@ -111,11 +140,14 @@ public class BeaconManager : IDisposable
         var removed = 0;
         lock (_lock)
         {
-            for (var i = BluetoothBeacons.Count - 1; i >= 0; i--)
+            for (var i = _bluetoothBeacons.Count - 1; i >= 0; i--)
             {
-                var beacon = BluetoothBeacons[i];
+                // An app handler might have removed items in the meantime.
+                if (i >= _bluetoothBeacons.Count) continue;
+                var beacon = _bluetoothBeacons[i];
                 if (beacon.Timestamp >= threshold) continue;
-                BluetoothBeacons.RemoveAt(i);
+                var index = i;
+                ModifyCollection(() => _bluetoothBeacons.RemoveAt(index));
                 _beaconsByAddress.Remove(beacon.BluetoothAddress);
                 removed++;
             }
@@ -125,14 +157,68 @@ public class BeaconManager : IDisposable
 
     /// <summary>
     /// Remove all known beacons.
+    /// Call this on the thread that modifies <see cref="BluetoothBeacons"/> - with an invokeAction
+    /// for the UI thread, call it on the UI thread.
     /// </summary>
     public void Clear()
     {
         lock (_lock)
         {
-            BluetoothBeacons.Clear();
+            var consistent = ModifyCollection(() => _bluetoothBeacons.Clear());
             _beaconsByAddress.Clear();
+            _lookupValid = consistent;
         }
+    }
+
+    /// <summary>
+    /// ObservableCollection raises PropertyChanged for "Item[]" on every change. Listening to it instead of
+    /// CollectionChanged keeps the app's handlers free to modify the collection during CollectionChanged:
+    /// ObservableCollection only allows that while it has a single CollectionChanged listener.
+    /// </summary>
+    private void OnBeaconsPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != "Item[]") return;
+        if (_modifyingCollection)
+        {
+            _ownItemChanges++;
+        }
+        else
+        {
+            // The app modified the collection directly - rebuild the lookup on the next advertisement.
+            _lookupValid = false;
+        }
+    }
+
+    /// <summary>
+    /// Run a single modification of the collection by the manager itself, which keeps the lookup up to date.
+    /// If an app handler modified the collection during this change as well, the lookup is rebuilt later.
+    /// </summary>
+    /// <returns>True if only the manager's own change happened.</returns>
+    private bool ModifyCollection(Action modification)
+    {
+        _modifyingCollection = true;
+        _ownItemChanges = 0;
+        try
+        {
+            modification();
+        }
+        finally
+        {
+            _modifyingCollection = false;
+        }
+        if (_ownItemChanges == 1) return true;
+        _lookupValid = false;
+        return false;
+    }
+
+    private void RebuildLookup()
+    {
+        _beaconsByAddress.Clear();
+        foreach (var beacon in _bluetoothBeacons)
+        {
+            _beaconsByAddress[beacon.BluetoothAddress] = beacon;
+        }
+        _lookupValid = true;
     }
 
     private void OnAdvertisementPacketReceived(object? sender, BLEAdvertisementPacketArgs e)
@@ -160,17 +246,17 @@ public class BeaconManager : IDisposable
         Beacon? newBeacon = null;
         lock (_lock)
         {
-            // Rebuild the lookup if the app modified the public collection directly.
-            if (_beaconsByAddress.Count != BluetoothBeacons.Count)
+            if (!_lookupValid) RebuildLookup();
+
+            // The app might have changed the address of a beacon - rebuild the lookup in that case.
+            if (_beaconsByAddress.TryGetValue(btAdv.BluetoothAddress, out var knownBeacon) &&
+                knownBeacon.BluetoothAddress != btAdv.BluetoothAddress)
             {
-                _beaconsByAddress.Clear();
-                foreach (var beacon in BluetoothBeacons)
-                {
-                    _beaconsByAddress[beacon.BluetoothAddress] = beacon;
-                }
+                RebuildLookup();
+                _beaconsByAddress.TryGetValue(btAdv.BluetoothAddress, out knownBeacon);
             }
 
-            if (_beaconsByAddress.TryGetValue(btAdv.BluetoothAddress, out var knownBeacon))
+            if (knownBeacon != null)
             {
                 // We already know this beacon - update / add info to the existing beacon.
                 knownBeacon.UpdateBeacon(btAdv);
@@ -180,7 +266,7 @@ public class BeaconManager : IDisposable
                 // Beacon was not yet known - add it to the list.
                 newBeacon = new Beacon(btAdv);
                 _beaconsByAddress[btAdv.BluetoothAddress] = newBeacon;
-                BluetoothBeacons.Add(newBeacon);
+                ModifyCollection(() => _bluetoothBeacons.Add(newBeacon));
             }
         }
 
@@ -206,6 +292,7 @@ public class BeaconManager : IDisposable
         if (disposing)
         {
             _provider.AdvertisementPacketReceived -= OnAdvertisementPacketReceived;
+            ((INotifyPropertyChanged)_bluetoothBeacons).PropertyChanged -= OnBeaconsPropertyChanged;
         }
     }
 }

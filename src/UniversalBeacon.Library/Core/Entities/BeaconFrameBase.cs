@@ -42,10 +42,11 @@ public abstract class BeaconFrameBase : INotifyPropertyChanged
     /// Note: directly setting the payload does not lead to the class re-parsing the payload
     /// into its instance variables (if applicable in the derived class).
     /// Call ParsePayload() manually from the derived class if you wish to enable this behavior.
+    /// The getter returns a copy - modifying it doesn't change the frame.
     /// </summary>
     public byte[]? Payload
     {
-        get => _payload;
+        get => ByteHelpers.CopyOrNull(_payload);
         set
         {
             if (ByteHelpers.BytesEqual(_payload, value)) return;
@@ -63,17 +64,31 @@ public abstract class BeaconFrameBase : INotifyPropertyChanged
         _payload = ByteHelpers.CopyOrNull(payload);
     }
 
-    protected BeaconFrameBase(BeaconFrameBase other) : this(other.Payload)
+    protected BeaconFrameBase(BeaconFrameBase other) : this(other._payload)
     {
     }
 
     /// <summary>
-    /// Update payload based on supplied other frame.
+    /// Update payload based on supplied other frame - usually a newly received frame of the same type.
+    /// Derived classes re-parse the new payload in <see cref="OnPayloadUpdated"/>, so that all
+    /// properties are up to date when PropertyChanged is raised for <see cref="Payload"/>.
+    /// If the new payload is not valid for the frame type, the parsed properties keep their values.
     /// </summary>
     /// <param name="otherFrame">Frame to copy the payload from.</param>
     public virtual void Update(BeaconFrameBase otherFrame)
     {
-        Payload = otherFrame.Payload;
+        if (ByteHelpers.BytesEqual(_payload, otherFrame._payload)) return;
+        _payload = ByteHelpers.CopyOrNull(otherFrame._payload);
+        OnPayloadUpdated();
+        OnPropertyChanged(nameof(Payload));
+    }
+
+    /// <summary>
+    /// Called by <see cref="Update"/> after the payload was replaced, before PropertyChanged is raised
+    /// for <see cref="Payload"/>. Derived classes parse the new payload here.
+    /// </summary>
+    protected virtual void OnPayloadUpdated()
+    {
     }
 
     /// <summary>
@@ -83,7 +98,7 @@ public abstract class BeaconFrameBase : INotifyPropertyChanged
     /// <returns>True if the payload is valid for this frame type.</returns>
     public virtual bool IsValid()
     {
-        return Payload != null;
+        return _payload != null;
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;

@@ -6,11 +6,8 @@
         <!-- App Sandbox must be enabled to distribute a MacCatalyst app through the Mac App Store. -->
         <key>com.apple.security.app-sandbox</key>
         <true/>
-        <!-- When App Sandbox is enabled, this value is required to open outgoing network connections. -->
         <!-- Required to use Bluetooth when App Sandbox is enabled. -->
         <key>com.apple.security.device.bluetooth</key>
-        <true/>
-        <key>com.apple.security.network.client</key>
         <true/>
     </dict>
 </plist>

@@ -161,6 +161,8 @@ public partial class MainViewModel : ObservableObject
                 "Access to Bluetooth was denied. Please allow it in the system settings.",
             BTError.BluetoothError.DisabledByPolicy => "Bluetooth is disabled by policy.",
             BTError.BluetoothError.NotSupported => "Bluetooth LE scanning is not supported on this device.",
+            BTError.BluetoothError.LocationServicesDisabled =>
+                "Location is turned off. Android only finds Bluetooth beacons while location is turned on.",
             _ => $"Scanning stopped: {error.BluetoothErrorCode}"
         };
     }

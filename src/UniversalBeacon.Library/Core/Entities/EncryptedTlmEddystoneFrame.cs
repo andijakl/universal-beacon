@@ -48,7 +48,7 @@ public class EncryptedTlmEddystoneFrame : BeaconFrameBase
     /// <summary>
     /// 12 bytes of AES-EAX encrypted telemetry data.
     /// </summary>
-    public byte[]? EncryptedData => _encryptedData;
+    public byte[]? EncryptedData => ByteHelpers.CopyOrNull(_encryptedData);
 
     /// <summary>
     /// Encrypted data formatted as upper-case hex string.
@@ -80,7 +80,7 @@ public class EncryptedTlmEddystoneFrame : BeaconFrameBase
     /// </summary>
     public void ParsePayload()
     {
-        var payload = Payload;
+        var payload = _payload;
         if (payload == null || !IsValid()) return;
 
         var newEncryptedData = ByteHelpers.Slice(payload, EncryptedDataOffset, EncryptedDataLength);
@@ -106,18 +106,14 @@ public class EncryptedTlmEddystoneFrame : BeaconFrameBase
         }
     }
 
-    public override void Update(BeaconFrameBase otherFrame)
-    {
-        base.Update(otherFrame);
-        ParsePayload();
-    }
+    protected override void OnPayloadUpdated() => ParsePayload();
 
     /// <summary>
     /// Checks the header, the TLM version (0x01) and the frame length.
     /// </summary>
     public override bool IsValid()
     {
-        var payload = Payload;
+        var payload = _payload;
         if (payload == null) return false;
         if (payload.GetEddystoneFrameType() != BeaconFrameHelper.EddystoneFrameType.TelemetryFrameType) return false;
         return payload.Length == PayloadLength && payload[VersionOffset] == EncryptedTlmVersion;

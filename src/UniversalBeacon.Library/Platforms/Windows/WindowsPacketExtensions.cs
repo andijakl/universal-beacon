@@ -50,6 +50,8 @@ public static class WindowsPacketExtensions
         {
             foreach (var dataSection in advertisement.DataSections)
             {
+                // Windows lists all AD structures (flags, UUID lists, name, service data, ...) as data
+                // sections. They are all kept; the beacon parsing only uses the service data types.
                 result.DataSections.Add(new BLEAdvertisementDataSection
                 {
                     DataType = dataSection.DataType,

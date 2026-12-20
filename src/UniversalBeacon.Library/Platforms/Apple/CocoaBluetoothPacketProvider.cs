@@ -64,6 +64,7 @@ public class CocoaBluetoothPacketProvider : IBluetoothPacketProvider, IDisposabl
     /// </summary>
     public void Start()
     {
+        CBManagerState state;
         lock (_lock)
         {
             if (_disposed) throw new ObjectDisposedException(nameof(CocoaBluetoothPacketProvider));
@@ -78,8 +79,9 @@ public class CocoaBluetoothPacketProvider : IBluetoothPacketProvider, IDisposabl
                 _central = new CBCentralManager(_centralDelegate, DispatchQueue.MainQueue);
                 return;
             }
+            state = _central.State;
         }
-        HandleState(_central.State);
+        HandleState(state);
     }
 
     /// <summary>
@@ -279,6 +281,7 @@ public class CocoaBluetoothPacketProvider : IBluetoothPacketProvider, IDisposabl
                     _centralDelegate.StateUpdated -= CentralDelegate_StateUpdated;
                     _centralDelegate.PeripheralDiscovered -= CentralDelegate_PeripheralDiscovered;
                 }
+                if (_central != null) _central.Delegate = null!;
                 _central?.Dispose();
                 _centralDelegate?.Dispose();
                 _central = null;

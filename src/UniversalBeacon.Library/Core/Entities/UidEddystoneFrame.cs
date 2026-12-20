@@ -75,9 +75,11 @@ public class UidEddystoneFrame : BeaconFrameBase
     /// </summary>
     public byte[]? NamespaceId
     {
-        get => _namespaceId;
+        get => ByteHelpers.CopyOrNull(_namespaceId);
         set
         {
+            // Only 10-byte namespace IDs are valid; other lengths are stored as null.
+            if (value is not { Length: NamespaceIdLength }) value = null;
             if (ByteHelpers.BytesEqual(_namespaceId, value)) return;
             _namespaceId = ByteHelpers.CopyOrNull(value);
             UpdatePayload();
@@ -91,13 +93,13 @@ public class UidEddystoneFrame : BeaconFrameBase
     /// Interprets the namespace ID as unsigned big-endian number.
     /// As it is 10 bytes, returned as BigInteger.
     /// </summary>
-    public BigInteger NamespaceIdAsNumber => ToUnsignedBigInteger(NamespaceId);
+    public BigInteger NamespaceIdAsNumber => ToUnsignedBigInteger(_namespaceId);
 
     /// <summary>
     /// Namespace ID formatted as upper-case hex string (20 characters).
     /// </summary>
     public string NamespaceIdAsString =>
-        NamespaceId == null ? string.Empty : ByteHelpers.ToHex(NamespaceId, 0, NamespaceId.Length);
+        _namespaceId == null ? string.Empty : ByteHelpers.ToHex(_namespaceId, 0, _namespaceId.Length);
 
     /// <summary>
     /// 6-byte instance ID of the specific beacon belonging to a certain
@@ -106,9 +108,11 @@ public class UidEddystoneFrame : BeaconFrameBase
     /// </summary>
     public byte[]? InstanceId
     {
-        get => _instanceId;
+        get => ByteHelpers.CopyOrNull(_instanceId);
         set
         {
+            // Only 6-byte instance IDs are valid; other lengths are stored as null.
+            if (value is not { Length: InstanceIdLength }) value = null;
             if (ByteHelpers.BytesEqual(_instanceId, value)) return;
             _instanceId = ByteHelpers.CopyOrNull(value);
             UpdatePayload();
@@ -125,9 +129,9 @@ public class UidEddystoneFrame : BeaconFrameBase
     {
         get
         {
-            if (InstanceId == null) return 0;
+            if (_instanceId == null) return 0;
             ulong result = 0;
-            foreach (var b in InstanceId)
+            foreach (var b in _instanceId)
             {
                 result = (result << 8) | b;
             }
@@ -139,7 +143,7 @@ public class UidEddystoneFrame : BeaconFrameBase
     /// Instance ID formatted as upper-case hex string (12 characters).
     /// </summary>
     public string InstanceIdAsString =>
-        InstanceId == null ? string.Empty : ByteHelpers.ToHex(InstanceId, 0, InstanceId.Length);
+        _instanceId == null ? string.Empty : ByteHelpers.ToHex(_instanceId, 0, _instanceId.Length);
 
     /// <summary>
     /// Create new UID Eddystone frame based on the provided data.
@@ -177,7 +181,7 @@ public class UidEddystoneFrame : BeaconFrameBase
     /// </summary>
     public void ParsePayload()
     {
-        var payload = Payload;
+        var payload = _payload;
         if (payload == null || !IsValid()) return;
 
         // The Ranging Data is the Tx power in dBm emitted by the beacon at 0 meters.
@@ -219,6 +223,7 @@ public class UidEddystoneFrame : BeaconFrameBase
             _instanceId is not { Length: InstanceIdLength })
         {
             _payload = null;
+            OnPropertyChanged(nameof(Payload));
             return;
         }
 
@@ -232,21 +237,13 @@ public class UidEddystoneFrame : BeaconFrameBase
 
         // Save directly to the field to prevent re-parsing.
         _payload = payload;
+        OnPropertyChanged(nameof(Payload));
     }
 
     /// <summary>
-    /// Update the information stored in this frame with the information from the other frame.
-    /// Useful for example when binding the UI to beacon information, as this will emit
-    /// property changed notifications whenever a value changes - which would not be possible if
-    /// you would overwrite the whole frame.
+    /// Parse the new payload after Update() replaced it with the payload of a newly received frame.
     /// </summary>
-    /// <param name="otherFrame">Frame to use as source for updating the information in this beacon
-    /// frame.</param>
-    public override void Update(BeaconFrameBase otherFrame)
-    {
-        base.Update(otherFrame);
-        ParsePayload();
-    }
+    protected override void OnPayloadUpdated() => ParsePayload();
 
     /// <summary>
     /// Check if the contents of this frame are generally valid.
@@ -255,7 +252,7 @@ public class UidEddystoneFrame : BeaconFrameBase
     /// <returns>True if the frame is a valid Eddystone UID frame.</returns>
     public override bool IsValid()
     {
-        var payload = Payload;
+        var payload = _payload;
         if (payload == null) return false;
         if (payload.GetEddystoneFrameType() != BeaconFrameHelper.EddystoneFrameType.UidFrameType) return false;
 
