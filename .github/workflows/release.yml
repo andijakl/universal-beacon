@@ -45,6 +45,9 @@ jobs:
     permissions:
       contents: write # Create the GitHub release
       id-token: write # Request the OIDC token for Trusted Publishing
+    env:
+      # Include the library's native macOS target (needs the "macos" workload) in the package.
+      IncludeMacOS: 'true'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -72,10 +75,10 @@ jobs:
           # older tag, which pins a different SDK, uses the latest workloads for that SDK instead.
           $sdk = dotnet --version
           if ($sdk.Substring(0, 6) -eq $env:WORKLOAD_VERSION.Substring(0, 6)) {
-            dotnet workload install maui --version $env:WORKLOAD_VERSION
+            dotnet workload install maui macos --version $env:WORKLOAD_VERSION
           } else {
             Write-Warning "SDK $sdk does not match the pinned workload set $env:WORKLOAD_VERSION - installing the latest workloads."
-            dotnet workload install maui
+            dotnet workload install maui macos
           }
           if ($LASTEXITCODE -ne 0) { throw "Installing the workloads failed." }
 
@@ -84,6 +87,21 @@ jobs:
 
       - name: Pack
         run: dotnet pack src/UniversalBeacon.Library/UniversalBeacon.Library.csproj -c Release -o artifacts -p:Version=${{ steps.version.outputs.version }}
+
+      - name: Check package contents
+        shell: pwsh
+        run: |
+          # Don't publish a package that is missing platform targets. The macOS target exists since 4.3.0.
+          $targets = 'netstandard2.0', 'net10.0-android', 'net10.0-ios', 'net10.0-maccatalyst', 'net10.0-windows'
+          if (Select-String -Path src/UniversalBeacon.Library/UniversalBeacon.Library.csproj -Pattern 'net10.0-macos' -Quiet) { $targets += 'net10.0-macos' }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $package = Get-ChildItem artifacts -File | Where-Object Extension -eq ".nupkg" | Select-Object -First 1
+          $zip = [System.IO.Compression.ZipFile]::OpenRead($package.FullName)
+          $entries = $zip.Entries.FullName
+          $zip.Dispose()
+          $missing = $targets | Where-Object { $prefix = "lib/$_"; -not ($entries | Where-Object { $_.StartsWith($prefix) }) }
+          if ($missing) { throw "Package is missing targets: $($missing -join ', ')" }
+          "Package contains all targets: $($targets -join ', ')"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

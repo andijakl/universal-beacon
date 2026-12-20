@@ -25,6 +25,10 @@ jobs:
   windows:
     name: Library, tests, Android & Windows sample
     runs-on: windows-latest
+    env:
+      # Include the library's native macOS target (needs the "macos" workload), so that the package
+      # built here contains all targets. As environment variable, it applies to every build in this job.
+      IncludeMacOS: 'true'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -33,7 +37,7 @@ jobs:
           global-json-file: global.json
 
       - name: Install workloads
-        run: dotnet workload install maui --version ${{ env.WORKLOAD_VERSION }}
+        run: dotnet workload install maui macos --version ${{ env.WORKLOAD_VERSION }}
 
       - name: Build library
         run: dotnet build src/UniversalBeacon.Library/UniversalBeacon.Library.csproj -c Release
@@ -43,6 +47,20 @@ jobs:
 
       - name: Pack
         run: dotnet pack src/UniversalBeacon.Library/UniversalBeacon.Library.csproj -c Release --no-build -o artifacts
+
+      - name: Check package contents
+        shell: pwsh
+        run: |
+          # The package must contain all platform targets - e.g., the macOS target is only built with IncludeMacOS.
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $package = Get-ChildItem artifacts -File | Where-Object Extension -eq ".nupkg" | Select-Object -First 1
+          $zip = [System.IO.Compression.ZipFile]::OpenRead($package.FullName)
+          $entries = $zip.Entries.FullName
+          $zip.Dispose()
+          $missing = 'netstandard2.0', 'net10.0-android', 'net10.0-ios', 'net10.0-maccatalyst', 'net10.0-macos', 'net10.0-windows' |
+            Where-Object { $prefix = "lib/$_"; -not ($entries | Where-Object { $_.StartsWith($prefix) }) }
+          if ($missing) { throw "Package is missing targets: $($missing -join ', ')" }
+          "Package contains all targets."
 
       - name: Build sample (Android)
         run: dotnet build samples/UniversalBeacon.Sample/UniversalBeacon.Sample.csproj -c Release -f net11.0-android

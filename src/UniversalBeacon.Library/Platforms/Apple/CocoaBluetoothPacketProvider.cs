@@ -23,9 +23,13 @@ using UniversalBeacon.Library.Core.Interop;
 namespace UniversalBeacon.Library;
 
 /// <summary>
-/// Bluetooth LE advertisement provider for iOS and Mac Catalyst, based on CoreBluetooth.
+/// Bluetooth LE advertisement provider for iOS, Mac Catalyst and macOS, based on CoreBluetooth.
 ///
-/// Your app needs to add the NSBluetoothAlwaysUsageDescription key to its Info.plist.
+/// Your app needs to add the NSBluetoothAlwaysUsageDescription key to its Info.plist. Sandboxed
+/// Mac Catalyst and macOS apps also need the com.apple.security.device.bluetooth entitlement.
+/// CoreBluetooth delivers the callbacks on the main dispatch queue, so the app needs a running main
+/// run loop - which every UI app (UIKit, AppKit) has. A command-line tool that blocks its main thread
+/// doesn't receive any advertisements.
 /// The permission prompt is shown when <see cref="Start"/> is called for the first time.
 ///
 /// Platform limitations:
@@ -37,7 +41,7 @@ namespace UniversalBeacon.Library;
 public class CocoaBluetoothPacketProvider : IBluetoothPacketProvider, IDisposable
 {
     /// <summary>
-    /// iOS reports this value if the RSSI could not be determined.
+    /// CoreBluetooth reports this value if the RSSI could not be determined.
     /// </summary>
     private const int RssiUnavailable = 127;
 

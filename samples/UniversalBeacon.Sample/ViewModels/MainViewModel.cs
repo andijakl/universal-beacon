@@ -84,6 +84,32 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void Clear() => _beaconManager.Clear();
 
+    /// <summary>
+    /// Export the devices shown in the list as JSON file and open the share dialog.
+    /// </summary>
+    /// <param name="anchor">The button that triggered the export - the share popover points to it on iPad and Mac.</param>
+    [RelayCommand]
+    private async Task ExportAsync(View? anchor)
+    {
+        var beacons = VisibleBeacons.ToList();
+        if (beacons.Count == 0)
+        {
+            Status = "No devices to export yet.";
+            return;
+        }
+
+        try
+        {
+            var bounds = anchor == null ? Rect.Zero : BeaconExporter.GetBoundsOnPage(anchor);
+            var path = await BeaconExporter.ShareAsync(beacons, bounds);
+            Status = $"Exported {beacons.Count} devices to {path}";
+        }
+        catch (Exception ex)
+        {
+            Status = $"Export failed: {ex.Message}";
+        }
+    }
+
     partial void OnShowBeaconsOnlyChanged(bool value) => RebuildVisibleBeacons();
 
     private void SetScanning(bool scanning)

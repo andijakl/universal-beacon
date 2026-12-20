@@ -6,6 +6,13 @@
       Platform targets additionally include a ready-to-use IBluetoothPacketProvider.
     -->
     <TargetFrameworks>netstandard2.0;net10.0-android;net10.0-ios;net10.0-maccatalyst;net10.0-windows10.0.19041.0</TargetFrameworks>
+    <!--
+      Native macOS target (net10.0-macos apps, e.g. AppKit). It needs the "macos" workload, which isn't part
+      of the MAUI workload that Visual Studio installs, so it is opt-in: set IncludeMacOS=true (property or
+      environment variable) after `dotnet workload install macos`. The CI and release workflows set it, so
+      the published package always contains the macOS target.
+    -->
+    <TargetFrameworks Condition="'$(IncludeMacOS)' == 'true'">$(TargetFrameworks);net10.0-macos</TargetFrameworks>
     <RootNamespace>UniversalBeacon.Library</RootNamespace>
     <AssemblyName>UniversalBeacon.Library</AssemblyName>
     <NeutralLanguage>en</NeutralLanguage>
@@ -21,6 +28,7 @@
     <SupportedOSPlatformVersion Condition="'$(TargetPlatform)' == 'android'">28.0</SupportedOSPlatformVersion>
     <SupportedOSPlatformVersion Condition="'$(TargetPlatform)' == 'ios'">15.0</SupportedOSPlatformVersion>
     <SupportedOSPlatformVersion Condition="'$(TargetPlatform)' == 'maccatalyst'">15.0</SupportedOSPlatformVersion>
+    <SupportedOSPlatformVersion Condition="'$(TargetPlatform)' == 'macos'">12.0</SupportedOSPlatformVersion>
     <SupportedOSPlatformVersion Condition="'$(TargetPlatform)' == 'windows'">10.0.17763.0</SupportedOSPlatformVersion>
     <TargetPlatformMinVersion Condition="'$(TargetPlatform)' == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
     <IsAotCompatible Condition="'$(TargetFramework)' != 'netstandard2.0'">true</IsAotCompatible>
@@ -30,7 +38,7 @@
   <ItemGroup Condition="'$(TargetPlatform)' != 'android'">
     <Compile Remove="Platforms\Android\**\*.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(TargetPlatform)' != 'ios' AND '$(TargetPlatform)' != 'maccatalyst'">
+  <ItemGroup Condition="'$(TargetPlatform)' != 'ios' AND '$(TargetPlatform)' != 'maccatalyst' AND '$(TargetPlatform)' != 'macos'">
     <Compile Remove="Platforms\Apple\**\*.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(TargetPlatform)' != 'windows'">
@@ -43,11 +51,11 @@
   <!-- NuGet package -->
   <PropertyGroup>
     <PackageId>UniversalBeaconLibrary</PackageId>
-    <Version>4.2.0</Version>
+    <Version>4.3.0</Version>
     <Title>Universal Bluetooth Beacon Library</Title>
     <Product>Universal Beacon Library</Product>
-    <Description>Manage Bluetooth Beacons on Android, iOS, macOS and Windows. Manages received Bluetooth LE advertisements, clusters them into individual beacons and parses the payloads according to the Eddystone specification (UID, URL, TLM, encrypted TLM, EID), the Find Hub Network accessory frames, as well as beacons comparable to the iBeacon / Proximity Beacon format by Apple.</Description>
-    <PackageTags>bluetooth beacon beacons ibeacon eddystone bluetoothle ble proximity maui android ios windows</PackageTags>
+    <Description>Manage Bluetooth Beacons on Android, iOS, Mac Catalyst, macOS and Windows. Manages received Bluetooth LE advertisements, clusters them into individual beacons and parses the payloads according to the Eddystone specification (UID, URL, TLM, encrypted TLM, EID), the Find Hub Network accessory frames, as well as beacons comparable to the iBeacon / Proximity Beacon format by Apple.</Description>
+    <PackageTags>bluetooth beacon beacons ibeacon eddystone bluetoothle ble proximity maui android ios maccatalyst macos windows</PackageTags>
     <PackageProjectUrl>https://github.com/andijakl/universal-beacon</PackageProjectUrl>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
     <PackageIcon>UniversalBeaconLibraryLogo.png</PackageIcon>
