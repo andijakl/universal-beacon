@@ -31,6 +31,11 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: true
   TAG: ${{ inputs.tag || github.ref_name }}
 
+# A tag push and a manual run for the same tag must not create the release at the same time.
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
 jobs:
   publish:
     name: Publish to NuGet and GitHub
@@ -45,8 +50,11 @@ jobs:
 
       - uses: actions/setup-dotnet@v6
         with:
-          # Always the newest .NET 10 SDK; global.json allows newer feature bands.
-          dotnet-version: 10.0.x
+          # The newest SDK (selected through global.json "latestMajor") builds the .NET 10 targets;
+          # .NET 10 provides the runtime for the tests.
+          dotnet-version: |
+            10.0.x
+            11.0.x
 
       - name: Get version from tag
         id: version
@@ -118,15 +126,21 @@ jobs:
           ($notes -join "`n").Trim() | Set-Content -Path $notesFile -Encoding utf8
 
           $assets = (Get-ChildItem -Path artifacts -File).FullName
-          gh release view $env:TAG *> $null
+          $isPrerelease = $env:VERSION.Contains('-')
+          $existingAssets = gh release view $env:TAG --json assets --jq '.assets | length' 2> $null
           if ($LASTEXITCODE -eq 0) {
-            # The release exists already (e.g., re-run) - update notes and assets.
-            gh release edit $env:TAG --notes-file $notesFile
-            if ($LASTEXITCODE -ne 0) { throw "Updating the release failed." }
-            gh release upload $env:TAG @assets --clobber
+            # The release exists already (e.g., re-run) - update title, notes and pre-release flag.
+            gh release edit $env:TAG --title "Version $env:VERSION" --notes-file $notesFile "--prerelease=$($isPrerelease.ToString().ToLowerInvariant())"
+            if ($LASTEXITCODE -ne 0) { throw "Updating the GitHub release failed." }
+            # Keep existing assets: they match the package already published on nuget.org,
+            # while a new build would not be byte-identical.
+            if ([int]$existingAssets -eq 0) {
+              gh release upload $env:TAG @assets
+              if ($LASTEXITCODE -ne 0) { throw "Uploading the release assets failed." }
+            }
           } else {
             $releaseArgs = @($env:TAG, '--verify-tag', '--title', "Version $env:VERSION", '--notes-file', $notesFile)
-            if ($env:VERSION.Contains('-')) { $releaseArgs += '--prerelease' }
+            if ($isPrerelease) { $releaseArgs += '--prerelease' }
             gh release create @releaseArgs @assets
+            if ($LASTEXITCODE -ne 0) { throw "Creating the GitHub release failed." }
           }
-          if ($LASTEXITCODE -ne 0) { throw "Creating the GitHub release failed." }

@@ -50,6 +50,15 @@ public static class WindowsPacketExtensions
         {
             foreach (var dataSection in advertisement.DataSections)
             {
+                // Windows lists all AD structures (flags, UUID lists, name, ...) as data sections.
+                // Like on the other platforms, only keep the service data sections.
+                if (dataSection.DataType != (byte)BLEPacketType.ServiceData &&
+                    dataSection.DataType != (byte)BLEPacketType.ServiceData32 &&
+                    dataSection.DataType != (byte)BLEPacketType.ServiceData128)
+                {
+                    continue;
+                }
+
                 result.DataSections.Add(new BLEAdvertisementDataSection
                 {
                     DataType = dataSection.DataType,

@@ -25,6 +25,10 @@ namespace UniversalBeacon.Library.Core.Interop
         ConnectableDirected = 1,
         ScannableUndirected = 2,
         NonConnectableUndirected = 3,
-        ScanResponse = 4
+        ScanResponse = 4,
+        /// <summary>
+        /// Bluetooth 5 extended advertisement (reported by Windows 10 version 2004 and later).
+        /// </summary>
+        Extended = 5
     }
 }

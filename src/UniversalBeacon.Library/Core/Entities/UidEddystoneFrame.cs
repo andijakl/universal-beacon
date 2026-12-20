@@ -78,6 +78,8 @@ public class UidEddystoneFrame : BeaconFrameBase
         get => _namespaceId;
         set
         {
+            // Only 10-byte namespace IDs are valid; other lengths are stored as null.
+            if (value is not { Length: NamespaceIdLength }) value = null;
             if (ByteHelpers.BytesEqual(_namespaceId, value)) return;
             _namespaceId = ByteHelpers.CopyOrNull(value);
             UpdatePayload();
@@ -109,6 +111,8 @@ public class UidEddystoneFrame : BeaconFrameBase
         get => _instanceId;
         set
         {
+            // Only 6-byte instance IDs are valid; other lengths are stored as null.
+            if (value is not { Length: InstanceIdLength }) value = null;
             if (ByteHelpers.BytesEqual(_instanceId, value)) return;
             _instanceId = ByteHelpers.CopyOrNull(value);
             UpdatePayload();
@@ -219,6 +223,7 @@ public class UidEddystoneFrame : BeaconFrameBase
             _instanceId is not { Length: InstanceIdLength })
         {
             _payload = null;
+            OnPropertyChanged(nameof(Payload));
             return;
         }
 
@@ -232,21 +237,13 @@ public class UidEddystoneFrame : BeaconFrameBase
 
         // Save directly to the field to prevent re-parsing.
         _payload = payload;
+        OnPropertyChanged(nameof(Payload));
     }
 
     /// <summary>
-    /// Update the information stored in this frame with the information from the other frame.
-    /// Useful for example when binding the UI to beacon information, as this will emit
-    /// property changed notifications whenever a value changes - which would not be possible if
-    /// you would overwrite the whole frame.
+    /// Parse the new payload after Update() replaced it with the payload of a newly received frame.
     /// </summary>
-    /// <param name="otherFrame">Frame to use as source for updating the information in this beacon
-    /// frame.</param>
-    public override void Update(BeaconFrameBase otherFrame)
-    {
-        base.Update(otherFrame);
-        ParsePayload();
-    }
+    protected override void OnPayloadUpdated() => ParsePayload();
 
     /// <summary>
     /// Check if the contents of this frame are generally valid.

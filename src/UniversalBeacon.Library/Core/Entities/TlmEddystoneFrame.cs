@@ -224,25 +224,23 @@ public class TlmEddystoneFrame : BeaconFrameBase
         payload[VersionOffset] = _version;
         ByteHelpers.WriteUInt16BigEndian(payload, BatteryOffset, _batteryInMilliV);
         // Signed 8.8 fixed-point; the cast to ushort keeps the two's complement representation.
-        var fixedPointTemperature = Math.Max(short.MinValue, Math.Min(short.MaxValue, Math.Round(_temperatureInC * 256.0)));
+        // NaN is encoded as 0x8000 (-128 °C), which the specification defines as "not supported".
+        var fixedPointTemperature = double.IsNaN(_temperatureInC)
+            ? short.MinValue
+            : Math.Max(short.MinValue, Math.Min(short.MaxValue, Math.Round(_temperatureInC * 256.0)));
         ByteHelpers.WriteUInt16BigEndian(payload, TemperatureOffset, unchecked((ushort)(short)fixedPointTemperature));
         ByteHelpers.WriteUInt32BigEndian(payload, AdvertisementCountOffset, _advertisementFrameCount);
         ByteHelpers.WriteUInt32BigEndian(payload, TimeSincePowerUpOffset, _timeSincePowerUp);
 
         // Save directly to the field to prevent re-parsing.
         _payload = payload;
+        OnPropertyChanged(nameof(Payload));
     }
 
     /// <summary>
-    /// Update the information stored in this frame with the information from the other frame.
+    /// Parse the new payload after Update() replaced it with the payload of a newly received frame.
     /// </summary>
-    /// <param name="otherFrame">Frame to use as source for updating the information in this beacon
-    /// frame.</param>
-    public override void Update(BeaconFrameBase otherFrame)
-    {
-        base.Update(otherFrame);
-        ParsePayload();
-    }
+    protected override void OnPayloadUpdated() => ParsePayload();
 
     /// <summary>
     /// Check if the contents of this frame are generally valid.

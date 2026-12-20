@@ -28,17 +28,25 @@ namespace UniversalBeacon.Library;
 ///
 /// Your app needs to declare and request the permissions to scan for Bluetooth devices:
 /// on Android 12+ BLUETOOTH_SCAN (without the neverForLocation flag, which would filter beacons)
-/// plus ACCESS_FINE_LOCATION; on older versions ACCESS_FINE_LOCATION.
+/// plus ACCESS_FINE_LOCATION; on older versions BLUETOOTH and BLUETOOTH_ADMIN (both with
+/// maxSdkVersion 30) plus ACCESS_FINE_LOCATION.
+///
+/// Android limitations to be aware of: scans are throttled silently if an app starts more than
+/// 5 scans within 30 seconds; scans without filters are paused while the screen is off;
+/// on Android 6 - 11, no results are delivered while the location setting is turned off.
 /// </summary>
 public sealed class AndroidBluetoothPacketProvider : IBluetoothPacketProvider, IDisposable
 {
     public event EventHandler<BLEAdvertisementPacketArgs>? AdvertisementPacketReceived;
     public event EventHandler<BTError>? WatcherStopped;
 
+    private readonly Context _context;
     private readonly BluetoothAdapter? _adapter;
     private readonly BLEScanCallback _scanCallback;
+    private readonly BluetoothStateReceiver _stateReceiver;
     private readonly object _lock = new();
     private BluetoothLeScanner? _scanner;
+    private bool _stateReceiverRegistered;
     private bool _disposed;
 
     /// <summary>
@@ -55,15 +63,20 @@ public sealed class AndroidBluetoothPacketProvider : IBluetoothPacketProvider, I
     /// <param name="context">Android context, e.g., the application context.</param>
     public AndroidBluetoothPacketProvider(Context context)
     {
-        var manager = context.GetSystemService(Context.BluetoothService) as BluetoothManager;
+        // Keep the application context to register for Bluetooth state changes without leaking an activity.
+        _context = context.ApplicationContext ?? context;
+        var manager = _context.GetSystemService(Context.BluetoothService) as BluetoothManager;
         _adapter = manager?.Adapter;
         _scanCallback = new BLEScanCallback();
         _scanCallback.AdvertisementPacketReceived += ScanCallback_AdvertisementPacketReceived;
         _scanCallback.ScanFailed += ScanCallback_ScanFailed;
+        _stateReceiver = new BluetoothStateReceiver(OnBluetoothTurnedOff);
     }
 
     private void ScanCallback_AdvertisementPacketReceived(object? sender, BLEAdvertisementPacketArgs e)
     {
+        // Android can still deliver results that were queued before the scan was stopped.
+        if (_scanner == null) return;
         AdvertisementPacketReceived?.Invoke(this, e);
     }
 
@@ -71,7 +84,12 @@ public sealed class AndroidBluetoothPacketProvider : IBluetoothPacketProvider, I
     {
         lock (_lock)
         {
+            if (_scanner == null) return;
+            // Android keeps the callback registered after some scan errors - unregister it,
+            // otherwise every later start fails with "already started".
+            StopScanSafely(_scanner);
             _scanner = null;
+            UnregisterStateReceiver();
         }
         var error = e == ScanFailure.FeatureUnsupported
             ? BTError.BluetoothError.NotSupported
@@ -79,10 +97,23 @@ public sealed class AndroidBluetoothPacketProvider : IBluetoothPacketProvider, I
         WatcherStopped?.Invoke(this, new BTError(error));
     }
 
+    private void OnBluetoothTurnedOff()
+    {
+        // Android stops the scan without calling OnScanFailed when Bluetooth is turned off.
+        lock (_lock)
+        {
+            if (_scanner == null) return;
+            _scanner = null;
+            UnregisterStateReceiver();
+        }
+        WatcherStopped?.Invoke(this, new BTError(BTError.BluetoothError.RadioNotAvailable));
+    }
+
     /// <summary>
     /// Start scanning for Bluetooth LE advertisements.
     /// If Bluetooth is not available or turned off, or if the app is missing the required permission,
     /// the WatcherStopped event is raised with the according error code.
+    /// If Bluetooth is turned off while scanning, WatcherStopped is raised with RadioNotAvailable.
     /// </summary>
     public void Start()
     {
@@ -92,25 +123,31 @@ public sealed class AndroidBluetoothPacketProvider : IBluetoothPacketProvider, I
             if (_disposed) throw new ObjectDisposedException(nameof(AndroidBluetoothPacketProvider));
             if (_scanner != null) return;
 
-            var scanner = _adapter is { IsEnabled: true } ? _adapter.BluetoothLeScanner : null;
-            if (scanner == null)
+            try
             {
-                error = BTError.BluetoothError.RadioNotAvailable;
-            }
-            else
-            {
-                try
+                var scanner = _adapter is { IsEnabled: true } ? _adapter.BluetoothLeScanner : null;
+                if (scanner == null)
+                {
+                    error = BTError.BluetoothError.RadioNotAvailable;
+                }
+                else
                 {
                     var settings = new ScanSettings.Builder()
                         .SetScanMode(ScanMode)!
                         .Build();
                     scanner.StartScan(new List<ScanFilter>(), settings, _scanCallback);
                     _scanner = scanner;
+                    RegisterStateReceiver();
                 }
-                catch (Java.Lang.SecurityException)
-                {
-                    error = BTError.BluetoothError.ConsentRequired;
-                }
+            }
+            catch (Java.Lang.SecurityException)
+            {
+                error = BTError.BluetoothError.ConsentRequired;
+            }
+            catch (Java.Lang.IllegalStateException)
+            {
+                // Bluetooth was turned off while starting.
+                error = BTError.BluetoothError.RadioNotAvailable;
             }
         }
 
@@ -128,21 +165,49 @@ public sealed class AndroidBluetoothPacketProvider : IBluetoothPacketProvider, I
         lock (_lock)
         {
             if (_scanner == null) return;
-            try
-            {
-                _scanner.StopScan(_scanCallback);
-            }
-            catch (Java.Lang.IllegalStateException)
-            {
-                // Bluetooth was turned off in the meantime - the scan is stopped anyway.
-            }
-            catch (Java.Lang.SecurityException)
-            {
-                // Permission was revoked in the meantime.
-            }
+            StopScanSafely(_scanner);
             _scanner = null;
+            UnregisterStateReceiver();
         }
         WatcherStopped?.Invoke(this, new BTError(BTError.BluetoothError.Success));
+    }
+
+    private void StopScanSafely(BluetoothLeScanner scanner)
+    {
+        try
+        {
+            scanner.StopScan(_scanCallback);
+        }
+        catch (Java.Lang.IllegalStateException)
+        {
+            // Bluetooth was turned off in the meantime - the scan is stopped anyway.
+        }
+        catch (Java.Lang.SecurityException)
+        {
+            // Permission was revoked in the meantime.
+        }
+    }
+
+    private void RegisterStateReceiver()
+    {
+        if (_stateReceiverRegistered) return;
+        // ACTION_STATE_CHANGED is a protected system broadcast - no export flag is required.
+        _context.RegisterReceiver(_stateReceiver, new IntentFilter(BluetoothAdapter.ActionStateChanged));
+        _stateReceiverRegistered = true;
+    }
+
+    private void UnregisterStateReceiver()
+    {
+        if (!_stateReceiverRegistered) return;
+        try
+        {
+            _context.UnregisterReceiver(_stateReceiver);
+        }
+        catch (Java.Lang.IllegalArgumentException)
+        {
+            // Not registered.
+        }
+        _stateReceiverRegistered = false;
     }
 
     public void Dispose()
@@ -150,8 +215,38 @@ public sealed class AndroidBluetoothPacketProvider : IBluetoothPacketProvider, I
         if (_disposed) return;
         Stop();
         _disposed = true;
+        // The callback object is intentionally not disposed: Android may still deliver queued results
+        // to it, which would fail for a disposed managed peer. Unsubscribing is sufficient.
         _scanCallback.AdvertisementPacketReceived -= ScanCallback_AdvertisementPacketReceived;
         _scanCallback.ScanFailed -= ScanCallback_ScanFailed;
-        _scanCallback.Dispose();
+    }
+
+    /// <summary>
+    /// Notifies when Bluetooth is turned off.
+    /// </summary>
+    private sealed class BluetoothStateReceiver : BroadcastReceiver
+    {
+        private readonly Action? _onTurnedOff;
+
+        public BluetoothStateReceiver(Action onTurnedOff)
+        {
+            _onTurnedOff = onTurnedOff;
+        }
+
+        // Required by .NET for Android to re-create the managed peer if needed.
+        private BluetoothStateReceiver(IntPtr handle, Android.Runtime.JniHandleOwnership transfer)
+            : base(handle, transfer)
+        {
+        }
+
+        public override void OnReceive(Context? context, Intent? intent)
+        {
+            if (intent?.Action != BluetoothAdapter.ActionStateChanged) return;
+            var state = (State)intent.GetIntExtra(BluetoothAdapter.ExtraState, (int)State.Off);
+            if (state is State.TurningOff or State.Off)
+            {
+                _onTurnedOff?.Invoke();
+            }
+        }
     }
 }

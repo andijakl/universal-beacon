@@ -106,11 +106,7 @@ public class EncryptedTlmEddystoneFrame : BeaconFrameBase
         }
     }
 
-    public override void Update(BeaconFrameBase otherFrame)
-    {
-        base.Update(otherFrame);
-        ParsePayload();
-    }
+    protected override void OnPayloadUpdated() => ParsePayload();
 
     /// <summary>
     /// Checks the header, the TLM version (0x01) and the frame length.

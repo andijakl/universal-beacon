@@ -109,11 +109,7 @@ public class FindHubNetworkFrame : BeaconFrameBase
         }
     }
 
-    public override void Update(BeaconFrameBase otherFrame)
-    {
-        base.Update(otherFrame);
-        ParsePayload();
-    }
+    protected override void OnPayloadUpdated() => ParsePayload();
 
     /// <summary>
     /// Checks the header, the frame type and the frame length.

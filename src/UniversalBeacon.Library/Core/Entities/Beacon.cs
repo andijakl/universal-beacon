@@ -46,6 +46,13 @@ public class Beacon : INotifyPropertyChanged
     /// </summary>
     private const byte ServiceData16BitUuidType = 0x16;
 
+    /// <summary>
+    /// Limits for the raw data kept per device, so that a device sending ever-changing service UUIDs
+    /// or service data can't grow the memory without bounds.
+    /// </summary>
+    private const int MaxServiceUuids = 32;
+    private const int MaxRawDataFrames = 32;
+
     public enum BeaconTypeEnum
     {
         /// <summary>
@@ -241,7 +248,7 @@ public class Beacon : INotifyPropertyChanged
         }
         foreach (var serviceUuid in advertisement.ServiceUuids)
         {
-            if (!ServiceUuids.Contains(serviceUuid)) ServiceUuids.Add(serviceUuid);
+            if (ServiceUuids.Count < MaxServiceUuids && !ServiceUuids.Contains(serviceUuid)) ServiceUuids.Add(serviceUuid);
         }
 
         // Eddystone beacons are identified via the service UUID and / or the service data;
@@ -276,8 +283,14 @@ public class Beacon : INotifyPropertyChanged
         return false;
     }
 
+    /// <summary>
+    /// Eddystone frames are sent as 16-bit service data (AD type 0x16) of the service UUID 0xFEAA.
+    /// A DataType of 0 is accepted for data sections created by custom providers written for
+    /// earlier versions of the library, which did not set the DataType.
+    /// </summary>
     private static bool IsEddystoneServiceData(BLEAdvertisementDataSection dataSection) =>
-        (dataSection.DataType == ServiceData16BitUuidType || dataSection.Manufacturer == (ushort)BTMember.GoogleEddystone) &&
+        (dataSection.DataType == ServiceData16BitUuidType ||
+         (dataSection.DataType == 0 && dataSection.Manufacturer == (ushort)BTMember.GoogleEddystone)) &&
         dataSection.Data.IsEddystoneFrameType();
 
     private void ParseManufacturerData(BLEAdvertisement advertisement)
@@ -295,7 +308,7 @@ public class Beacon : INotifyPropertyChanged
                 {
                     existingRawFrame.Update(rawFrame);
                 }
-                else
+                else if (CountRawDataFrames() < MaxRawDataFrames)
                 {
                     BeaconFrames.Add(rawFrame);
                 }
@@ -375,7 +388,7 @@ public class Beacon : INotifyPropertyChanged
             {
                 existingFrame.Update(rawFrame);
             }
-            else
+            else if (CountRawDataFrames() < MaxRawDataFrames)
             {
                 BeaconFrames.Add(rawFrame);
             }
@@ -390,6 +403,16 @@ public class Beacon : INotifyPropertyChanged
         // Unknown frames - also compare the Eddystone frame type
         var existingFrameType = existing.Payload.GetEddystoneFrameType();
         return existingFrameType != null && existingFrameType == newFrame.Payload.GetEddystoneFrameType();
+    }
+
+    private int CountRawDataFrames()
+    {
+        var count = 0;
+        foreach (var frame in BeaconFrames)
+        {
+            if (frame is ManufacturerDataFrame or ServiceDataFrame) count++;
+        }
+        return count;
     }
 
     private BeaconFrameBase? FindFrame(Func<BeaconFrameBase, bool> predicate)

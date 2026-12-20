@@ -68,12 +68,26 @@ public abstract class BeaconFrameBase : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// Update payload based on supplied other frame.
+    /// Update payload based on supplied other frame - usually a newly received frame of the same type.
+    /// Derived classes re-parse the new payload in <see cref="OnPayloadUpdated"/>, so that all
+    /// properties are up to date when PropertyChanged is raised for <see cref="Payload"/>.
+    /// If the new payload is not valid for the frame type, the parsed properties keep their values.
     /// </summary>
     /// <param name="otherFrame">Frame to copy the payload from.</param>
     public virtual void Update(BeaconFrameBase otherFrame)
     {
-        Payload = otherFrame.Payload;
+        if (ByteHelpers.BytesEqual(_payload, otherFrame.Payload)) return;
+        _payload = ByteHelpers.CopyOrNull(otherFrame.Payload);
+        OnPayloadUpdated();
+        OnPropertyChanged(nameof(Payload));
+    }
+
+    /// <summary>
+    /// Called by <see cref="Update"/> after the payload was replaced, before PropertyChanged is raised
+    /// for <see cref="Payload"/>. Derived classes parse the new payload here.
+    /// </summary>
+    protected virtual void OnPayloadUpdated()
+    {
     }
 
     /// <summary>

@@ -22,8 +22,11 @@ jobs:
 
       - uses: actions/setup-dotnet@v6
         with:
-          # Always the newest .NET 10 SDK; global.json allows newer feature bands.
-          dotnet-version: 10.0.x
+          # The newest SDK (selected through global.json "latestMajor") builds the .NET 10 targets;
+          # .NET 10 provides the runtime for the tests.
+          dotnet-version: |
+            10.0.x
+            11.0.x
 
       - name: Install workloads
         run: dotnet workload install maui
@@ -59,8 +62,11 @@ jobs:
 
       - uses: actions/setup-dotnet@v6
         with:
-          # Always the newest .NET 10 SDK; global.json allows newer feature bands.
-          dotnet-version: 10.0.x
+          # The newest SDK (selected through global.json "latestMajor") builds the .NET 10 targets;
+          # .NET 10 provides the runtime for the tests.
+          dotnet-version: |
+            10.0.x
+            11.0.x
 
       # Each .NET for iOS release requires the matching Xcode version. The runner's default Xcode
       # often lags behind, so select the newest stable Xcode installed on the image.

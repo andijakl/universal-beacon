@@ -31,9 +31,13 @@ public sealed class WindowsBluetoothPacketProvider : IBluetoothPacketProvider, I
     public event EventHandler<BLEAdvertisementPacketArgs>? AdvertisementPacketReceived;
     public event EventHandler<BTError>? WatcherStopped;
 
+    /// <summary>
+    /// Windows reports this signal strength for devices that went out of range
+    /// (only when a signal strength filter with an out-of-range timeout is configured).
+    /// </summary>
+    private const short OutOfRangeRssi = -127;
+
     private readonly BluetoothLEAdvertisementWatcher _watcher;
-    private readonly object _lock = new();
-    private bool _running;
     private bool _disposed;
 
     public WindowsBluetoothPacketProvider()
@@ -59,16 +63,17 @@ public sealed class WindowsBluetoothPacketProvider : IBluetoothPacketProvider, I
 
     private void WatcherOnReceived(BluetoothLEAdvertisementWatcher sender, BluetoothLEAdvertisementReceivedEventArgs eventArgs)
     {
+        if (eventArgs.RawSignalStrengthInDBm == OutOfRangeRssi) return;
         AdvertisementPacketReceived?.Invoke(this, new BLEAdvertisementPacketArgs(eventArgs.ToUniversalBLEPacket()));
     }
 
     private void WatcherOnStopped(BluetoothLEAdvertisementWatcher sender, BluetoothLEAdvertisementWatcherStoppedEventArgs args)
     {
-        lock (_lock)
-        {
-            // Stopped either through Stop() or by the system (e.g., Bluetooth turned off).
-            _running = false;
-        }
+        // Start() was called while the watcher was stopping: Windows restarted it right away,
+        // so it is not stopped from the app's point of view.
+        if (sender.Status == BluetoothLEAdvertisementWatcherStatus.Started) return;
+
+        // Stopped either through Stop() or by the system (e.g., Bluetooth turned off).
         WatcherStopped?.Invoke(this, new BTError((BTError.BluetoothError)args.Error));
     }
 
@@ -78,13 +83,12 @@ public sealed class WindowsBluetoothPacketProvider : IBluetoothPacketProvider, I
     /// </summary>
     public void Start()
     {
-        lock (_lock)
-        {
-            if (_disposed) throw new ObjectDisposedException(nameof(WindowsBluetoothPacketProvider));
-            if (_running) return;
-            _running = true;
-            _watcher.Start();
-        }
+        if (_disposed) throw new ObjectDisposedException(nameof(WindowsBluetoothPacketProvider));
+        if (_watcher.Status == BluetoothLEAdvertisementWatcherStatus.Started) return;
+
+        // Also valid while the watcher is still stopping: the start request is pended and
+        // the watcher transitions to Started once it has stopped.
+        _watcher.Start();
     }
 
     /// <summary>
@@ -93,9 +97,8 @@ public sealed class WindowsBluetoothPacketProvider : IBluetoothPacketProvider, I
     /// </summary>
     public void Stop()
     {
-        lock (_lock)
+        if (_watcher.Status == BluetoothLEAdvertisementWatcherStatus.Started)
         {
-            if (!_running) return;
             _watcher.Stop();
         }
     }
@@ -103,9 +106,16 @@ public sealed class WindowsBluetoothPacketProvider : IBluetoothPacketProvider, I
     public void Dispose()
     {
         if (_disposed) return;
-        Stop();
         _disposed = true;
+        var wasStarted = _watcher.Status == BluetoothLEAdvertisementWatcherStatus.Started;
         _watcher.Received -= WatcherOnReceived;
         _watcher.Stopped -= WatcherOnStopped;
+        if (wasStarted)
+        {
+            _watcher.Stop();
+            // The watcher's Stopped event is no longer forwarded - report the stop directly,
+            // like the other platforms do.
+            WatcherStopped?.Invoke(this, new BTError(BTError.BluetoothError.Success));
+        }
     }
 }

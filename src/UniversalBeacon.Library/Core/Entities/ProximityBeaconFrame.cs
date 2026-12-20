@@ -171,13 +171,10 @@ public class ProximityBeaconFrame : BeaconFrameBase
         ByteHelpers.WriteUInt16BigEndian(payload, 20, _minor);
         payload[22] = (byte)_txPower;
         _payload = payload;
+        OnPropertyChanged(nameof(Payload));
     }
 
-    public override void Update(BeaconFrameBase otherFrame)
-    {
-        base.Update(otherFrame);
-        ParsePayload();
-    }
+    protected override void OnPayloadUpdated() => ParsePayload();
 
     /// <summary>
     /// Checks the data type, data length and payload length.

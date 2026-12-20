@@ -136,6 +136,7 @@ public class EidEddystoneFrame : BeaconFrameBase
         if (_ephemeralIdentifier is not { Length: EphemeralIdentifierLength })
         {
             _payload = null;
+            OnPropertyChanged(nameof(Payload));
             return;
         }
 
@@ -145,18 +146,13 @@ public class EidEddystoneFrame : BeaconFrameBase
         payload[BeaconFrameHelper.EddystoneHeaderSize] = (byte)_rangingData;
         Buffer.BlockCopy(_ephemeralIdentifier, 0, payload, EphemeralIdentifierOffset, EphemeralIdentifierLength);
         _payload = payload;
+        OnPropertyChanged(nameof(Payload));
     }
 
     /// <summary>
-    /// Update the information stored in this frame with the information from the other frame.
+    /// Parse the new payload after Update() replaced it with the payload of a newly received frame.
     /// </summary>
-    /// <param name="otherFrame">Frame to use as source for updating the information in this beacon
-    /// frame.</param>
-    public override void Update(BeaconFrameBase otherFrame)
-    {
-        base.Update(otherFrame);
-        ParsePayload();
-    }
+    protected override void OnPayloadUpdated() => ParsePayload();
 
     /// <summary>
     /// Check if the contents of this frame are generally valid.

@@ -41,6 +41,8 @@
 
   <Capabilities>
     <rescap:Capability Name="runFullTrust" />
+    <!-- Required to scan for Bluetooth LE advertisements when the app is packaged (MSIX). -->
+    <DeviceCapability Name="bluetooth" />
   </Capabilities>
 
 </Package>
