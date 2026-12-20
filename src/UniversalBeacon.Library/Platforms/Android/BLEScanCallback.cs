@@ -79,7 +79,7 @@ internal sealed class BLEScanCallback : ScanCallback
         var ageInNanos = SystemClock.ElapsedRealtimeNanos() - result.TimestampNanos;
         var timestamp = DateTimeOffset.Now - TimeSpan.FromTicks(Math.Max(0, ageInNanos / 100));
 
-        var connectable = !OperatingSystem.IsAndroidVersionAtLeast(26) || result.IsConnectable;
+        var connectable = result.IsConnectable;
 
         return new BLEAdvertisementPacket
         {

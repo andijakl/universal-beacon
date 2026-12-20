@@ -31,7 +31,8 @@ public sealed class BLEAdvertisement
     public List<Guid> ServiceUuids { get; set; } = [];
 
     /// <summary>
-    /// Service data sections.
+    /// Raw data sections - service data (AD types 0x16, 0x20, 0x21). On Windows, this also contains all
+    /// other AD structures of the advertisement (e.g., flags, UUID lists, Tx power level).
     /// </summary>
     public List<BLEAdvertisementDataSection> DataSections { get; set; } = [];
 

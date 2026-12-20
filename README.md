@@ -89,7 +89,7 @@ Note: for using Apple iBeacon technology in your services (in order to make your
 **iBeacon:** the advertisement format has not changed. However, the platforms restrict access:
 - **iOS** does not deliver iBeacon advertisements to apps through CoreBluetooth. iBeacons can only be detected through Apple's Core Location APIs, for UUIDs known in advance. Eddystone and other beacons work through this library on iOS.
 - **Android 12+** filters some beacons (including iBeacons) from scan results if the app declares the `BLUETOOTH_SCAN` permission with the `neverForLocation` flag. Don't use that flag when you need to detect beacons.
-- **Android** only delivers scan results while the location services are turned on (unless the app uses `neverForLocation`). The provider checks this and reports `LocationServicesDisabled` through `WatcherStopped`; disable the check with `CheckLocationServices = false` if your app declares `neverForLocation`. Android also silently limits scanning: an app that starts more than 5 scans within 30 seconds gets no results for a while, and scans without filters pause while the screen is off.
+- **Android** only delivers scan results while the location services are turned on (unless the app uses `neverForLocation`). The provider checks this and reports `LocationServicesDisabled` through `WatcherStopped`. The check is skipped automatically if your app declares `neverForLocation`; `CheckLocationServices = false` turns it off completely. Android also silently limits scanning: an app that starts more than 5 scans within 30 seconds gets no results for a while, and scans without filters pause while the screen is off.
 - **Windows** delivers all advertisements.
 
 
@@ -98,7 +98,7 @@ Note: for using Apple iBeacon technology in your services (in order to make your
 
 | Platform | Target framework | Packet provider | Notes |
 |---|---|---|---|
-| Android 5.0+ | `net10.0-android` | `AndroidBluetoothPacketProvider` | Requires `BLUETOOTH_SCAN` (Android 12+), `BLUETOOTH` + `BLUETOOTH_ADMIN` (up to Android 11) and `ACCESS_FINE_LOCATION` permissions |
+| Android 9+ | `net10.0-android` | `AndroidBluetoothPacketProvider` | Requires `BLUETOOTH_SCAN` (Android 12+), `BLUETOOTH` + `BLUETOOTH_ADMIN` (up to Android 11) and `ACCESS_FINE_LOCATION` permissions |
 | iOS 15+ | `net10.0-ios` | `CocoaBluetoothPacketProvider` | Requires `NSBluetoothAlwaysUsageDescription` in Info.plist. No iBeacons (see above). |
 | Mac Catalyst 15+ | `net10.0-maccatalyst` | `CocoaBluetoothPacketProvider` | Requires `NSBluetoothAlwaysUsageDescription`, plus the `com.apple.security.device.bluetooth` entitlement when sandboxed |
 | Windows 10 1809+ | `net10.0-windows10.0.19041.0` | `WindowsBluetoothPacketProvider` | Works for WinUI 3 / MAUI, WPF, WinForms and console apps. Packaged apps need the `bluetooth` device capability. |
@@ -234,6 +234,7 @@ dotnet add package UniversalBeaconLibrary
 ## Version History
 
 ### 4.2.0 - unreleased
+* Android: the minimum supported version is now Android 9 (API 28)
 * Fix Windows: calling `Start()` right after `Stop()` did not restart scanning; `Dispose()` now raises `WatcherStopped`
 * Fix Windows: AD structures other than service data (e.g., service UUID lists) could be parsed as bogus Eddystone frames
 * Fix Android: Bluetooth turned off while scanning is now reported through `WatcherStopped`; scanning can be restarted after scan errors; permission errors no longer throw from `Start()`; no results are delivered after `Stop()`
@@ -242,7 +243,7 @@ dotnet add package UniversalBeaconLibrary
 * Frames raise PropertyChanged for `Payload` after all parsed properties are updated, and also when a setter changes the payload. Derived frame classes parse in the new `OnPayloadUpdated()` method.
 * `UrlEddystoneFrame` only encodes URLs with printable ASCII characters and at most 17 bytes; UID IDs with the wrong length are stored as null; NaN temperatures are encoded as "not supported"
 * The raw data kept per device is limited (32 service UUIDs and 32 manufacturer / service data frames)
-* Android: turned off location services are reported through `WatcherStopped` with the new error code `LocationServicesDisabled` - when starting and while scanning (`AndroidBluetoothPacketProvider.CheckLocationServices`)
+* Android: turned off location services are reported through `WatcherStopped` with the new error code `LocationServicesDisabled` - when starting and while scanning. Skipped automatically for apps that declare `neverForLocation`; `AndroidBluetoothPacketProvider.CheckLocationServices` turns it off.
 * The byte array properties of frames (`Payload`, `NamespaceId`, `InstanceId`, `EphemeralIdentifier`, `EncryptedData`) return copies, so modifying them can't put a frame into an inconsistent state
 * `BLEAdvertisementType.Extended` for Bluetooth 5 extended advertisements on Windows
 * Windows: advertisements with the out-of-range signal strength (-127 dBm) are ignored

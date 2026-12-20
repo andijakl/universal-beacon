@@ -19,7 +19,7 @@ using Android.Bluetooth;
 using Android.Bluetooth.LE;
 using Android.Content;
 using Android.Locations;
-using Android.Provider;
+using Android.Content.PM;
 using UniversalBeacon.Library.Core.Interfaces;
 using UniversalBeacon.Library.Core.Interop;
 
@@ -66,14 +66,21 @@ public sealed class AndroidBluetoothPacketProvider : IBluetoothPacketProvider, I
     public bool IsScanning => _scanner != null;
 
     /// <summary>
-    /// Check that the location services are turned on (Android 6 and later), as Android doesn't deliver
-    /// scan results otherwise - without reporting an error. If they are turned off when starting or while
-    /// scanning, the scan stops and WatcherStopped is raised with LocationServicesDisabled.
-    /// Set to false if your app declares the BLUETOOTH_SCAN permission with the neverForLocation flag
-    /// (Android 12+), which lifts this requirement but filters some beacons from the scan results.
-    /// Default: true.
+    /// Check that the location services are turned on, as Android doesn't deliver scan results otherwise -
+    /// without reporting an error. If they are turned off when starting or while scanning, the scan stops
+    /// and WatcherStopped is raised with LocationServicesDisabled.
+    /// The check is skipped automatically if the app declares the BLUETOOTH_SCAN permission with the
+    /// neverForLocation flag (Android 12+), which lifts this requirement (but filters some beacons from
+    /// the scan results). Set to false to always skip the check. Default: true.
     /// </summary>
     public bool CheckLocationServices { get; set; } = true;
+
+    /// <summary>
+    /// PackageInfo.REQUESTED_PERMISSION_NEVER_FOR_LOCATION (Android 12+).
+    /// </summary>
+    private const int RequestedPermissionNeverForLocation = 0x00010000;
+
+    private bool? _declaresNeverForLocation;
 
     /// <param name="context">Android context, e.g., the application context.</param>
     public AndroidBluetoothPacketProvider(Context context)
@@ -139,20 +146,57 @@ public sealed class AndroidBluetoothPacketProvider : IBluetoothPacketProvider, I
 
     private bool IsLocationRequiredButDisabled()
     {
-        if (!CheckLocationServices || !OperatingSystem.IsAndroidVersionAtLeast(23)) return false;
+        if (!CheckLocationServices || AppDeclaresNeverForLocation()) return false;
+        var locationManager = _context.GetSystemService(Context.LocationService) as LocationManager;
+        return locationManager is { IsLocationEnabled: false };
+    }
 
-        if (OperatingSystem.IsAndroidVersionAtLeast(28))
+    /// <summary>
+    /// True if the app declares BLUETOOTH_SCAN with the neverForLocation flag (Android 12+).
+    /// Android then delivers scan results without location services, but filters some beacons.
+    /// </summary>
+    private bool AppDeclaresNeverForLocation()
+    {
+        if (_declaresNeverForLocation.HasValue) return _declaresNeverForLocation.Value;
+        var result = false;
+        if (OperatingSystem.IsAndroidVersionAtLeast(31))
         {
-            var locationManager = _context.GetSystemService(Context.LocationService) as LocationManager;
-            return locationManager is { IsLocationEnabled: false };
-        }
-
-        // Android 6 - 8.1: the location mode setting (deprecated since Android 9).
-#pragma warning disable CS0618, CA1422
-        var mode = Settings.Secure.GetInt(_context.ContentResolver, Settings.Secure.LocationMode,
-            (int)SecurityLocationMode.Off);
-        return mode == (int)SecurityLocationMode.Off;
+            try
+            {
+                var packageManager = _context.PackageManager;
+                var packageName = _context.PackageName;
+                PackageInfo? info = null;
+                if (packageManager != null && packageName != null)
+                {
+                    info = OperatingSystem.IsAndroidVersionAtLeast(33)
+                        ? packageManager.GetPackageInfo(packageName,
+                            PackageManager.PackageInfoFlags.Of((long)PackageInfoFlags.Permissions))
+#pragma warning disable CS0618, CA1422 // Replaced by the PackageInfoFlags overload on Android 13+
+                        : packageManager.GetPackageInfo(packageName, PackageInfoFlags.Permissions);
 #pragma warning restore CS0618, CA1422
+                }
+                var permissions = info?.RequestedPermissions;
+                var flags = info?.RequestedPermissionsFlags;
+                if (permissions != null && flags != null)
+                {
+                    for (var i = 0; i < permissions.Count && i < flags.Count; i++)
+                    {
+                        if (permissions[i] == Android.Manifest.Permission.BluetoothScan &&
+                            (flags[i] & RequestedPermissionNeverForLocation) != 0)
+                        {
+                            result = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            catch (PackageManager.NameNotFoundException)
+            {
+                // Can't read the app's own package information - keep checking the location services.
+            }
+        }
+        _declaresNeverForLocation = result;
+        return result;
     }
 
     /// <summary>

@@ -203,6 +203,52 @@ public class ReviewRegressionTests
     }
 
     [Fact]
+    public void BeaconManager_AppHandlerMayModifyCollectionDuringChange()
+    {
+        var provider = new FakeProvider();
+        using var manager = new BeaconManager(provider);
+        // A single app handler may modify an ObservableCollection while handling its change event.
+        manager.BluetoothBeacons.CollectionChanged += (_, _) =>
+        {
+            if (manager.BluetoothBeacons.Count > 1) manager.BluetoothBeacons.RemoveAt(0);
+        };
+
+        provider.Send(Packet(1, []));
+        provider.Send(Packet(2, []));
+        provider.Send(Packet(1, [], rssi: -10));
+
+        // Beacon 1 was removed by the handler, so the manager must add it again instead of
+        // updating the removed instance.
+        Assert.Single(manager.BluetoothBeacons);
+        Assert.Equal(1UL, manager.BluetoothBeacons[0].BluetoothAddress);
+        Assert.Equal(-10, manager.BluetoothBeacons[0].Rssi);
+    }
+
+    [Fact]
+    public void WindowsStyleDataSections_OnlyServiceDataIsParsed()
+    {
+        // Windows reports all AD structures as data sections, including flags and the UUID list.
+        var packet = new BLEAdvertisementPacket
+        {
+            BluetoothAddress = Address,
+            Advertisement = new BLEAdvertisement
+            {
+                ServiceUuids = [EddystoneServiceUuid],
+                DataSections =
+                [
+                    new BLEAdvertisementDataSection { DataType = 0x01, Data = [0x06] },
+                    new BLEAdvertisementDataSection { DataType = 0x03, Data = Hex("AAFE") },
+                    new BLEAdvertisementDataSection { DataType = 0x16, Data = Hex(UidPayload) }
+                ]
+            }
+        };
+
+        var beacon = new Beacon(packet);
+
+        Assert.IsType<UidEddystoneFrame>(Assert.Single(beacon.BeaconFrames));
+    }
+
+    [Fact]
     public void BeaconManager_ReplacedCollection_IsUsed()
     {
         var provider = new FakeProvider();
