@@ -18,6 +18,8 @@ using System.Collections.Generic;
 using Android.Bluetooth;
 using Android.Bluetooth.LE;
 using Android.Content;
+using Android.Locations;
+using Android.Provider;
 using UniversalBeacon.Library.Core.Interfaces;
 using UniversalBeacon.Library.Core.Interop;
 
@@ -31,9 +33,12 @@ namespace UniversalBeacon.Library;
 /// plus ACCESS_FINE_LOCATION; on older versions BLUETOOTH and BLUETOOTH_ADMIN (both with
 /// maxSdkVersion 30) plus ACCESS_FINE_LOCATION.
 ///
-/// Android limitations to be aware of: scans are throttled silently if an app starts more than
-/// 5 scans within 30 seconds; scans without filters are paused while the screen is off;
-/// on Android 6 - 11, no results are delivered while the location setting is turned off.
+/// Android only delivers scan results while the location services are turned on (unless the app
+/// declares BLUETOOTH_SCAN with neverForLocation). The provider checks this and raises WatcherStopped
+/// with LocationServicesDisabled - see <see cref="CheckLocationServices"/>.
+///
+/// Further Android limitations: scans are throttled silently if an app starts more than
+/// 5 scans within 30 seconds; scans without filters are paused while the screen is off.
 /// </summary>
 public sealed class AndroidBluetoothPacketProvider : IBluetoothPacketProvider, IDisposable
 {
@@ -60,6 +65,16 @@ public sealed class AndroidBluetoothPacketProvider : IBluetoothPacketProvider, I
     /// </summary>
     public bool IsScanning => _scanner != null;
 
+    /// <summary>
+    /// Check that the location services are turned on (Android 6 and later), as Android doesn't deliver
+    /// scan results otherwise - without reporting an error. If they are turned off when starting or while
+    /// scanning, the scan stops and WatcherStopped is raised with LocationServicesDisabled.
+    /// Set to false if your app declares the BLUETOOTH_SCAN permission with the neverForLocation flag
+    /// (Android 12+), which lifts this requirement but filters some beacons from the scan results.
+    /// Default: true.
+    /// </summary>
+    public bool CheckLocationServices { get; set; } = true;
+
     /// <param name="context">Android context, e.g., the application context.</param>
     public AndroidBluetoothPacketProvider(Context context)
     {
@@ -70,7 +85,7 @@ public sealed class AndroidBluetoothPacketProvider : IBluetoothPacketProvider, I
         _scanCallback = new BLEScanCallback();
         _scanCallback.AdvertisementPacketReceived += ScanCallback_AdvertisementPacketReceived;
         _scanCallback.ScanFailed += ScanCallback_ScanFailed;
-        _stateReceiver = new BluetoothStateReceiver(OnBluetoothTurnedOff);
+        _stateReceiver = new BluetoothStateReceiver(OnBluetoothTurnedOff, OnLocationProvidersChanged);
     }
 
     private void ScanCallback_AdvertisementPacketReceived(object? sender, BLEAdvertisementPacketArgs e)
@@ -109,6 +124,37 @@ public sealed class AndroidBluetoothPacketProvider : IBluetoothPacketProvider, I
         WatcherStopped?.Invoke(this, new BTError(BTError.BluetoothError.RadioNotAvailable));
     }
 
+    private void OnLocationProvidersChanged()
+    {
+        lock (_lock)
+        {
+            if (_scanner == null || !IsLocationRequiredButDisabled()) return;
+            // Android would silently stop delivering results - stop the scan and report it.
+            StopScanSafely(_scanner);
+            _scanner = null;
+            UnregisterStateReceiver();
+        }
+        WatcherStopped?.Invoke(this, new BTError(BTError.BluetoothError.LocationServicesDisabled));
+    }
+
+    private bool IsLocationRequiredButDisabled()
+    {
+        if (!CheckLocationServices || !OperatingSystem.IsAndroidVersionAtLeast(23)) return false;
+
+        if (OperatingSystem.IsAndroidVersionAtLeast(28))
+        {
+            var locationManager = _context.GetSystemService(Context.LocationService) as LocationManager;
+            return locationManager is { IsLocationEnabled: false };
+        }
+
+        // Android 6 - 8.1: the location mode setting (deprecated since Android 9).
+#pragma warning disable CS0618, CA1422
+        var mode = Settings.Secure.GetInt(_context.ContentResolver, Settings.Secure.LocationMode,
+            (int)SecurityLocationMode.Off);
+        return mode == (int)SecurityLocationMode.Off;
+#pragma warning restore CS0618, CA1422
+    }
+
     /// <summary>
     /// Start scanning for Bluetooth LE advertisements.
     /// If Bluetooth is not available or turned off, or if the app is missing the required permission,
@@ -129,6 +175,10 @@ public sealed class AndroidBluetoothPacketProvider : IBluetoothPacketProvider, I
                 if (scanner == null)
                 {
                     error = BTError.BluetoothError.RadioNotAvailable;
+                }
+                else if (IsLocationRequiredButDisabled())
+                {
+                    error = BTError.BluetoothError.LocationServicesDisabled;
                 }
                 else
                 {
@@ -191,8 +241,10 @@ public sealed class AndroidBluetoothPacketProvider : IBluetoothPacketProvider, I
     private void RegisterStateReceiver()
     {
         if (_stateReceiverRegistered) return;
-        // ACTION_STATE_CHANGED is a protected system broadcast - no export flag is required.
-        _context.RegisterReceiver(_stateReceiver, new IntentFilter(BluetoothAdapter.ActionStateChanged));
+        // Both are protected system broadcasts - no export flag is required.
+        var filter = new IntentFilter(BluetoothAdapter.ActionStateChanged);
+        filter.AddAction(LocationManager.ProvidersChangedAction);
+        _context.RegisterReceiver(_stateReceiver, filter);
         _stateReceiverRegistered = true;
     }
 
@@ -222,15 +274,17 @@ public sealed class AndroidBluetoothPacketProvider : IBluetoothPacketProvider, I
     }
 
     /// <summary>
-    /// Notifies when Bluetooth is turned off.
+    /// Notifies when Bluetooth is turned off or the location settings change.
     /// </summary>
     private sealed class BluetoothStateReceiver : BroadcastReceiver
     {
         private readonly Action? _onTurnedOff;
+        private readonly Action? _onLocationProvidersChanged;
 
-        public BluetoothStateReceiver(Action onTurnedOff)
+        public BluetoothStateReceiver(Action onTurnedOff, Action onLocationProvidersChanged)
         {
             _onTurnedOff = onTurnedOff;
+            _onLocationProvidersChanged = onLocationProvidersChanged;
         }
 
         // Required by .NET for Android to re-create the managed peer if needed.
@@ -241,6 +295,11 @@ public sealed class AndroidBluetoothPacketProvider : IBluetoothPacketProvider, I
 
         public override void OnReceive(Context? context, Intent? intent)
         {
+            if (intent?.Action == LocationManager.ProvidersChangedAction)
+            {
+                _onLocationProvidersChanged?.Invoke();
+                return;
+            }
             if (intent?.Action != BluetoothAdapter.ActionStateChanged) return;
             var state = (State)intent.GetIntExtra(BluetoothAdapter.ExtraState, (int)State.Off);
             if (state is State.TurningOff or State.Off)

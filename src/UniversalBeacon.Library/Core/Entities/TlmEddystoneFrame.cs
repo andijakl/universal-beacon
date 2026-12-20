@@ -164,7 +164,7 @@ public class TlmEddystoneFrame : BeaconFrameBase
     /// </summary>
     public void ParsePayload()
     {
-        var payload = Payload;
+        var payload = _payload;
         if (payload == null || !IsValid()) return;
 
         var newVersion = payload[VersionOffset];
@@ -249,7 +249,7 @@ public class TlmEddystoneFrame : BeaconFrameBase
     /// <returns>True if the frame is a valid unencrypted Eddystone TLM frame.</returns>
     public override bool IsValid()
     {
-        var payload = Payload;
+        var payload = _payload;
         if (payload == null) return false;
         if (payload.GetEddystoneFrameType() != BeaconFrameHelper.EddystoneFrameType.TelemetryFrameType) return false;
 

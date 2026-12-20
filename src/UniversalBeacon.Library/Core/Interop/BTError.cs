@@ -47,7 +47,13 @@
             //     The operation requires consent.
             ConsentRequired = 8,
             //
-            TransportNotSupported = 9
+            TransportNotSupported = 9,
+            /// <summary>
+            /// Not a Windows error code: the location services of the device are turned off. Android
+            /// (version 6 and later) only delivers Bluetooth scan results while they are turned on,
+            /// unless the app declares the BLUETOOTH_SCAN permission with the neverForLocation flag.
+            /// </summary>
+            LocationServicesDisabled = 100
         }
 
 

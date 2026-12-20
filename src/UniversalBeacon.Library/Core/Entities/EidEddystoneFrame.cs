@@ -60,7 +60,7 @@ public class EidEddystoneFrame : BeaconFrameBase
     /// </summary>
     public byte[]? EphemeralIdentifier
     {
-        get => _ephemeralIdentifier;
+        get => ByteHelpers.CopyOrNull(_ephemeralIdentifier);
         set
         {
             if (value is not { Length: EphemeralIdentifierLength }) value = null;
@@ -76,7 +76,7 @@ public class EidEddystoneFrame : BeaconFrameBase
     /// Ephemeral identifier formatted as upper-case hex string.
     /// </summary>
     public string EphemeralIdentifierAsString =>
-        EphemeralIdentifier == null ? string.Empty : ByteHelpers.ToHex(EphemeralIdentifier, 0, EphemeralIdentifier.Length);
+        _ephemeralIdentifier == null ? string.Empty : ByteHelpers.ToHex(_ephemeralIdentifier, 0, _ephemeralIdentifier.Length);
 
     /// <summary>
     /// Create new instance of the EID Eddystone frame based on the provided payload.
@@ -109,7 +109,7 @@ public class EidEddystoneFrame : BeaconFrameBase
     /// </summary>
     public void ParsePayload()
     {
-        var payload = Payload;
+        var payload = _payload;
         if (payload == null || !IsValid()) return;
 
         var newRangingData = (sbyte)payload[BeaconFrameHelper.EddystoneHeaderSize];
@@ -161,7 +161,7 @@ public class EidEddystoneFrame : BeaconFrameBase
     /// <returns>True if the frame is a valid Eddystone EID frame.</returns>
     public override bool IsValid()
     {
-        var payload = Payload;
+        var payload = _payload;
         if (payload == null) return false;
         if (payload.GetEddystoneFrameType() != BeaconFrameHelper.EddystoneFrameType.EidFrameType) return false;
 

@@ -45,7 +45,7 @@ public class ManufacturerDataFrame : BeaconFrameBase
     /// <summary>
     /// Data formatted as upper-case hex string.
     /// </summary>
-    public string DataAsString => Payload == null ? string.Empty : ByteHelpers.ToHex(Payload, 0, Payload.Length);
+    public string DataAsString => _payload == null ? string.Empty : ByteHelpers.ToHex(_payload, 0, _payload.Length);
 
     protected override void OnPropertyChanged([CallerMemberName] string? propertyName = null)
     {

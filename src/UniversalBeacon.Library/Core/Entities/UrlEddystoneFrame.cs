@@ -117,7 +117,7 @@ public class UrlEddystoneFrame : BeaconFrameBase
     /// </summary>
     public void ParsePayload()
     {
-        var payload = Payload;
+        var payload = _payload;
         if (payload == null || !IsValid()) return;
 
         var newRangingData = (sbyte)payload[BeaconFrameHelper.EddystoneHeaderSize];
@@ -261,7 +261,7 @@ public class UrlEddystoneFrame : BeaconFrameBase
     /// <returns>True if the frame is a valid Eddystone URL frame.</returns>
     public override bool IsValid()
     {
-        var payload = Payload;
+        var payload = _payload;
         if (payload == null) return false;
         if (payload.GetEddystoneFrameType() != BeaconFrameHelper.EddystoneFrameType.UrlFrameType) return false;
 

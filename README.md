@@ -89,7 +89,7 @@ Note: for using Apple iBeacon technology in your services (in order to make your
 **iBeacon:** the advertisement format has not changed. However, the platforms restrict access:
 - **iOS** does not deliver iBeacon advertisements to apps through CoreBluetooth. iBeacons can only be detected through Apple's Core Location APIs, for UUIDs known in advance. Eddystone and other beacons work through this library on iOS.
 - **Android 12+** filters some beacons (including iBeacons) from scan results if the app declares the `BLUETOOTH_SCAN` permission with the `neverForLocation` flag. Don't use that flag when you need to detect beacons.
-- **Android** also silently limits scanning: an app that starts more than 5 scans within 30 seconds gets no results for a while, scans without filters pause while the screen is off, and on Android 6 - 11 no results are delivered while the location setting is turned off.
+- **Android** only delivers scan results while the location services are turned on (unless the app uses `neverForLocation`). The provider checks this and reports `LocationServicesDisabled` through `WatcherStopped`; disable the check with `CheckLocationServices = false` if your app declares `neverForLocation`. Android also silently limits scanning: an app that starts more than 5 scans within 30 seconds gets no results for a while, and scans without filters pause while the screen is off.
 - **Windows** delivers all advertisements.
 
 
@@ -242,6 +242,8 @@ dotnet add package UniversalBeaconLibrary
 * Frames raise PropertyChanged for `Payload` after all parsed properties are updated, and also when a setter changes the payload. Derived frame classes parse in the new `OnPayloadUpdated()` method.
 * `UrlEddystoneFrame` only encodes URLs with printable ASCII characters and at most 17 bytes; UID IDs with the wrong length are stored as null; NaN temperatures are encoded as "not supported"
 * The raw data kept per device is limited (32 service UUIDs and 32 manufacturer / service data frames)
+* Android: turned off location services are reported through `WatcherStopped` with the new error code `LocationServicesDisabled` - when starting and while scanning (`AndroidBluetoothPacketProvider.CheckLocationServices`)
+* The byte array properties of frames (`Payload`, `NamespaceId`, `InstanceId`, `EphemeralIdentifier`, `EncryptedData`) return copies, so modifying them can't put a frame into an inconsistent state
 * `BLEAdvertisementType.Extended` for Bluetooth 5 extended advertisements on Windows
 * Windows: advertisements with the out-of-range signal strength (-127 dBm) are ignored
 * Example app: Bluetooth capability for packaged Windows builds

@@ -56,6 +56,29 @@ public class ReviewRegressionTests
         Assert.Equal(unchecked((byte)-20), frame.Payload![3]);
     }
 
+    [Fact]
+    public void ByteArrayGetters_ReturnCopies()
+    {
+        var uid = new UidEddystoneFrame(Hex(UidPayload));
+        var eid = new EidEddystoneFrame(Hex(EidPayload));
+        var findHub = new FindHubNetworkFrame(Concat(Hex("AA FE 40"), Repeat(0x11, 20)));
+        var etlm = new EncryptedTlmEddystoneFrame(Hex(EncryptedTlmPayload));
+
+        uid.Payload![4] = 0;
+        uid.NamespaceId![0] = 0;
+        uid.InstanceId![0] = 0;
+        eid.EphemeralIdentifier![0] = 0;
+        findHub.EphemeralIdentifier![0] = 0;
+        etlm.EncryptedData![0] = 0;
+
+        Assert.Equal(Hex(UidPayload), uid.Payload);
+        Assert.Equal("EDD1EBEAC04E5DEFA017", uid.NamespaceIdAsString);
+        Assert.Equal("0BDB87539B67", uid.InstanceIdAsString);
+        Assert.Equal("1122334455667788", eid.EphemeralIdentifierAsString);
+        Assert.Equal(0x11, findHub.EphemeralIdentifier![0]);
+        Assert.Equal("0102030405060708090A0B0C", etlm.EncryptedDataAsString);
+    }
+
     // --- Frame encoding validation ---
 
     [Theory]

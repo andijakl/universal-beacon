@@ -42,10 +42,11 @@ public abstract class BeaconFrameBase : INotifyPropertyChanged
     /// Note: directly setting the payload does not lead to the class re-parsing the payload
     /// into its instance variables (if applicable in the derived class).
     /// Call ParsePayload() manually from the derived class if you wish to enable this behavior.
+    /// The getter returns a copy - modifying it doesn't change the frame.
     /// </summary>
     public byte[]? Payload
     {
-        get => _payload;
+        get => ByteHelpers.CopyOrNull(_payload);
         set
         {
             if (ByteHelpers.BytesEqual(_payload, value)) return;
@@ -63,7 +64,7 @@ public abstract class BeaconFrameBase : INotifyPropertyChanged
         _payload = ByteHelpers.CopyOrNull(payload);
     }
 
-    protected BeaconFrameBase(BeaconFrameBase other) : this(other.Payload)
+    protected BeaconFrameBase(BeaconFrameBase other) : this(other._payload)
     {
     }
 
@@ -76,8 +77,8 @@ public abstract class BeaconFrameBase : INotifyPropertyChanged
     /// <param name="otherFrame">Frame to copy the payload from.</param>
     public virtual void Update(BeaconFrameBase otherFrame)
     {
-        if (ByteHelpers.BytesEqual(_payload, otherFrame.Payload)) return;
-        _payload = ByteHelpers.CopyOrNull(otherFrame.Payload);
+        if (ByteHelpers.BytesEqual(_payload, otherFrame._payload)) return;
+        _payload = ByteHelpers.CopyOrNull(otherFrame._payload);
         OnPayloadUpdated();
         OnPropertyChanged(nameof(Payload));
     }
@@ -97,7 +98,7 @@ public abstract class BeaconFrameBase : INotifyPropertyChanged
     /// <returns>True if the payload is valid for this frame type.</returns>
     public virtual bool IsValid()
     {
-        return Payload != null;
+        return _payload != null;
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;

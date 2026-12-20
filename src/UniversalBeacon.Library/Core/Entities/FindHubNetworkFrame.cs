@@ -48,7 +48,7 @@ public class FindHubNetworkFrame : BeaconFrameBase
     /// <summary>
     /// The rotating ephemeral identifier (20 or 32 bytes).
     /// </summary>
-    public byte[]? EphemeralIdentifier => _ephemeralIdentifier;
+    public byte[]? EphemeralIdentifier => ByteHelpers.CopyOrNull(_ephemeralIdentifier);
 
     /// <summary>
     /// Ephemeral identifier formatted as upper-case hex string.
@@ -82,7 +82,7 @@ public class FindHubNetworkFrame : BeaconFrameBase
     /// </summary>
     public void ParsePayload()
     {
-        var payload = Payload;
+        var payload = _payload;
         if (payload == null || !IsValid()) return;
 
         var newUtpMode = payload[2] == (byte)BeaconFrameHelper.EddystoneFrameType.FindHubUnwantedTrackingProtectionFrameType;
@@ -116,7 +116,7 @@ public class FindHubNetworkFrame : BeaconFrameBase
     /// </summary>
     public override bool IsValid()
     {
-        var payload = Payload;
+        var payload = _payload;
         if (payload == null) return false;
         var frameType = payload.GetEddystoneFrameType();
         if (frameType != BeaconFrameHelper.EddystoneFrameType.FindHubFrameType &&
