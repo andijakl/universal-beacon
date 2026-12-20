@@ -16,7 +16,6 @@ env:
   # - The .NET SDK version is pinned in global.json (updated by Dependabot).
   # - WORKLOAD_VERSION: workload set for the SDK's feature band. List with `dotnet workload search version`,
   #   show the contained iOS version with `dotnet workload search version <version>`.
-  # - The "macos" workload builds the library's native macOS target (only included in CI builds).
   # - XCODE_VERSION: the Xcode version required by the iOS workload of that workload set. It must be
   #   installed on the macOS runner image (see the image's readme in actions/runner-images).
   WORKLOAD_VERSION: 11.0.101.1
@@ -26,6 +25,10 @@ jobs:
   windows:
     name: Library, tests, Android & Windows sample
     runs-on: windows-latest
+    env:
+      # Include the library's native macOS target (needs the "macos" workload), so that the package
+      # built here contains all targets. As environment variable, it applies to every build in this job.
+      IncludeMacOS: 'true'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -44,6 +47,20 @@ jobs:
 
       - name: Pack
         run: dotnet pack src/UniversalBeacon.Library/UniversalBeacon.Library.csproj -c Release --no-build -o artifacts
+
+      - name: Check package contents
+        shell: pwsh
+        run: |
+          # The package must contain all platform targets - e.g., the macOS target is only built with IncludeMacOS.
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $package = Get-ChildItem artifacts -File | Where-Object Extension -eq ".nupkg" | Select-Object -First 1
+          $zip = [System.IO.Compression.ZipFile]::OpenRead($package.FullName)
+          $entries = $zip.Entries.FullName
+          $zip.Dispose()
+          $missing = 'netstandard2.0', 'net10.0-android', 'net10.0-ios', 'net10.0-maccatalyst', 'net10.0-macos', 'net10.0-windows' |
+            Where-Object { $prefix = "lib/$_"; -not ($entries | Where-Object { $_.StartsWith($prefix) }) }
+          if ($missing) { throw "Package is missing targets: $($missing -join ', ')" }
+          "Package contains all targets."
 
       - name: Build sample (Android)
         run: dotnet build samples/UniversalBeacon.Sample/UniversalBeacon.Sample.csproj -c Release -f net11.0-android
@@ -76,7 +93,7 @@ jobs:
         run: xcodebuild -version
 
       - name: Install workloads
-        run: dotnet workload install maui macos --version ${{ env.WORKLOAD_VERSION }}
+        run: dotnet workload install maui --version ${{ env.WORKLOAD_VERSION }}
 
       - name: Build sample (iOS simulator)
         run: dotnet build samples/UniversalBeacon.Sample/UniversalBeacon.Sample.csproj -c Debug -f net11.0-ios -p:RuntimeIdentifier=iossimulator-arm64

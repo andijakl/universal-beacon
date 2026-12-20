@@ -155,12 +155,17 @@
 
     <Grid RowDefinitions="Auto,Auto,*" Padding="16" RowSpacing="12">
 
-        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="8">
+        <!-- Buttons in their own row, so that the title doesn't get squeezed on narrow phone screens. -->
+        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="8">
             <Image Source="beacon_logo.png" HeightRequest="40" WidthRequest="40" />
             <Label Grid.Column="1" Text="Bluetooth Beacons" FontSize="22" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
-            <Button Grid.Column="2" Text="Export" Command="{Binding ExportCommand}" />
-            <Button Grid.Column="3" Text="Clear" Command="{Binding ClearCommand}" />
-            <Button Grid.Column="4" Text="{Binding StartStopText}" Command="{Binding StartStopCommand}" />
+            <HorizontalStackLayout Grid.Row="1" Grid.ColumnSpan="2" Spacing="8" HorizontalOptions="End">
+                <!-- The button is passed as anchor for the share popover on iPad and Mac. -->
+                <Button x:Name="ExportButton" Text="Export" Command="{Binding ExportCommand}"
+                        CommandParameter="{x:Reference ExportButton}" />
+                <Button Text="Clear" Command="{Binding ClearCommand}" />
+                <Button Text="{Binding StartStopText}" Command="{Binding StartStopCommand}" />
+            </HorizontalStackLayout>
         </Grid>
 
         <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">

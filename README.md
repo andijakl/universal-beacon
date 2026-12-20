@@ -102,7 +102,7 @@ Note: for using Apple iBeacon technology in your services (in order to make your
 | Android 9+ | `net10.0-android` | `AndroidBluetoothPacketProvider` | Requires `BLUETOOTH_SCAN` (Android 12+), `BLUETOOTH` + `BLUETOOTH_ADMIN` (up to Android 11) and `ACCESS_FINE_LOCATION` permissions |
 | iOS 15+ | `net10.0-ios` | `CocoaBluetoothPacketProvider` | Requires `NSBluetoothAlwaysUsageDescription` in Info.plist. No iBeacons (see above). |
 | Mac Catalyst 15+ | `net10.0-maccatalyst` | `CocoaBluetoothPacketProvider` | Requires `NSBluetoothAlwaysUsageDescription`, plus the `com.apple.security.device.bluetooth` entitlement when sandboxed |
-| macOS 12+ | `net10.0-macos` | `CocoaBluetoothPacketProvider` | For native macOS apps (AppKit, Avalonia, Uno, ...). Same requirements as Mac Catalyst. |
+| macOS 12+ | `net10.0-macos` | `CocoaBluetoothPacketProvider` | For native macOS apps that target `net10.0-macos` (or newer), e.g. AppKit apps. Same requirements as Mac Catalyst; needs a running main run loop. Desktop apps that target plain `net10.0` (e.g. Avalonia, Uno desktop) get the .NET Standard build without a provider. |
 | Windows 10 1809+ | `net10.0-windows10.0.19041.0` | `WindowsBluetoothPacketProvider` | Works for WinUI 3 / MAUI, WPF, WinForms and console apps. Packaged apps need the `bluetooth` device capability. |
 | Any other | `netstandard2.0` | Implement `IBluetoothPacketProvider` | Parsing and beacon management only |
 
@@ -212,7 +212,7 @@ dotnet pack src/UniversalBeacon.Library/UniversalBeacon.Library.csproj -c Releas
 
 Or open `UniversalBeacon.slnx` in Visual Studio 2026 or Visual Studio Code with the C# Dev Kit.
 
-The native macOS target (`net10.0-macos`) needs the `macos` workload, which isn't part of the MAUI workload. It is always built in CI; to build it locally, run `dotnet workload install macos` and add `-p:IncludeMacOS=true`.
+The native macOS target (`net10.0-macos`) needs the `macos` workload, which isn't part of the MAUI workload. It is opt-in: run `dotnet workload install macos` and build with `-p:IncludeMacOS=true` (or set the environment variable `IncludeMacOS=true`). The CI and release workflows set it, so the published package always contains the macOS target.
 
 ### Updating the toolchain
 
@@ -237,8 +237,8 @@ dotnet add package UniversalBeaconLibrary
 
 ## Version History
 
-### 4.3.0 - unreleased
-* New native macOS target (`net10.0-macos`) with the CoreBluetooth-based `CocoaBluetoothPacketProvider`, for AppKit, Avalonia or Uno apps
+### 4.3.0 - December 2026
+* New native macOS target (`net10.0-macos`) with the CoreBluetooth-based `CocoaBluetoothPacketProvider`, for apps that target `net10.0-macos`, e.g. AppKit apps
 * Example app: export the shown devices with all parsed values and raw data as JSON file
 
 ### 4.2.0 - December 2026
