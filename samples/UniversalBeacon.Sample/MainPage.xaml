@@ -1,219 +1,334 @@
-﻿<?xml version="1.0" encoding="utf-8" ?>
+<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:beacons="clr-namespace:UniversalBeacon.Library.Core.Entities;assembly=UniversalBeacon.Library"
+             xmlns:services="clr-namespace:UniversalBeacon.Sample.Services"
              xmlns:sys="clr-namespace:System;assembly=System.Runtime"
              xmlns:views="clr-namespace:UniversalBeacon.Sample.Views"
              xmlns:vm="clr-namespace:UniversalBeacon.Sample.ViewModels"
              x:Class="UniversalBeacon.Sample.MainPage"
              x:DataType="vm:MainViewModel"
+             BackgroundColor="{AppThemeBinding Light={StaticResource PageBackgroundLight}, Dark={StaticResource PageBackgroundDark}}"
              Title="Universal Beacon">
 
     <ContentPage.Resources>
         <views:BytesToHexConverter x:Key="BytesToHex" />
         <views:CompanyIdToTextConverter x:Key="CompanyIdToText" />
         <views:ServiceUuidToTextConverter x:Key="ServiceUuidToText" />
+        <views:BeaconTypeToTextConverter x:Key="BeaconTypeToText" />
+        <views:BeaconTypeToColorConverter x:Key="BeaconTypeToColor" />
+        <views:RssiToOpacityConverter x:Key="RssiToOpacity" />
         <views:IsNotEmptyConverter x:Key="IsNotEmpty" />
 
-        <Style x:Key="FrameTitle" TargetType="Label">
-            <Setter Property="FontFamily" Value="OpenSansSemibold" />
-            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" />
-        </Style>
-        <Style x:Key="FrameValue" TargetType="Label">
-            <Setter Property="FontSize" Value="13" />
-            <Setter Property="LineBreakMode" Value="CharacterWrap" />
+        <Style x:Key="SignalBar" TargetType="BoxView">
+            <Setter Property="Color" Value="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" />
+            <Setter Property="BackgroundColor" Value="Transparent" />
+            <Setter Property="WidthRequest" Value="4" />
+            <Setter Property="CornerRadius" Value="1" />
+            <Setter Property="VerticalOptions" Value="End" />
         </Style>
 
         <views:FrameTemplateSelector x:Key="FrameTemplateSelector">
             <views:FrameTemplateSelector.UidTemplate>
                 <DataTemplate x:DataType="beacons:UidEddystoneFrame">
-                    <VerticalStackLayout Padding="0,4">
-                        <Label Text="Eddystone UID" Style="{StaticResource FrameTitle}" />
-                        <Label Style="{StaticResource FrameValue}" Text="{Binding NamespaceIdAsString, StringFormat='Namespace: {0}'}" />
-                        <Label Style="{StaticResource FrameValue}" Text="{Binding InstanceIdAsString, StringFormat='Instance: {0}'}" />
-                        <Label Style="{StaticResource FrameValue}" Text="{Binding RangingData, StringFormat='Tx power at 0 m: {0} dBm'}" />
-                    </VerticalStackLayout>
+                    <Border Style="{StaticResource FramePanel}">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="Eddystone UID" Style="{StaticResource SectionLabel}" />
+                            <views:ValueRow Title="Namespace" Value="{Binding NamespaceIdAsString}" />
+                            <views:ValueRow Title="Instance" Value="{Binding InstanceIdAsString}" />
+                            <views:ValueRow Title="Tx power at 0 m" Value="{Binding RangingData, StringFormat='{0} dBm'}" />
+                        </VerticalStackLayout>
+                    </Border>
                 </DataTemplate>
             </views:FrameTemplateSelector.UidTemplate>
 
             <views:FrameTemplateSelector.UrlTemplate>
                 <DataTemplate x:DataType="beacons:UrlEddystoneFrame">
-                    <VerticalStackLayout Padding="0,4">
-                        <Label Text="Eddystone URL" Style="{StaticResource FrameTitle}" />
-                        <Label Style="{StaticResource FrameValue}" Text="{Binding CompleteUrl}" />
-                        <Label Style="{StaticResource FrameValue}" Text="{Binding RangingData, StringFormat='Tx power at 0 m: {0} dBm'}" />
-                    </VerticalStackLayout>
+                    <Border Style="{StaticResource FramePanel}">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="Eddystone URL" Style="{StaticResource SectionLabel}" />
+                            <views:ValueRow Title="URL" Value="{Binding CompleteUrl}" />
+                            <views:ValueRow Title="Tx power at 0 m" Value="{Binding RangingData, StringFormat='{0} dBm'}" />
+                        </VerticalStackLayout>
+                    </Border>
                 </DataTemplate>
             </views:FrameTemplateSelector.UrlTemplate>
 
             <views:FrameTemplateSelector.TlmTemplate>
                 <DataTemplate x:DataType="beacons:TlmEddystoneFrame">
-                    <VerticalStackLayout Padding="0,4">
-                        <Label Text="Eddystone TLM" Style="{StaticResource FrameTitle}" />
-                        <Label Style="{StaticResource FrameValue}" Text="{Binding BatteryInMilliV, StringFormat='Battery: {0} mV'}" />
-                        <Label Style="{StaticResource FrameValue}" Text="{Binding TemperatureInC, StringFormat='Temperature: {0:F1} °C'}" />
-                        <Label Style="{StaticResource FrameValue}" Text="{Binding AdvertisementFrameCount, StringFormat='Advertisements sent: {0}'}" />
-                        <Label Style="{StaticResource FrameValue}" Text="{Binding TimeSincePowerUpAsTimeSpan, StringFormat='Uptime: {0:g}'}" />
-                    </VerticalStackLayout>
+                    <Border Style="{StaticResource FramePanel}">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="Eddystone TLM" Style="{StaticResource SectionLabel}" />
+                            <views:ValueRow Title="Battery" Value="{Binding BatteryInMilliV, StringFormat='{0} mV'}" />
+                            <views:ValueRow Title="Temperature" Value="{Binding TemperatureInC, StringFormat='{0:F1} °C'}" />
+                            <views:ValueRow Title="Sent" Value="{Binding AdvertisementFrameCount, StringFormat='{0} advertisements'}" />
+                            <views:ValueRow Title="Uptime" Value="{Binding TimeSincePowerUpAsTimeSpan, StringFormat='{0:g}'}" />
+                        </VerticalStackLayout>
+                    </Border>
                 </DataTemplate>
             </views:FrameTemplateSelector.TlmTemplate>
 
             <views:FrameTemplateSelector.EncryptedTlmTemplate>
                 <DataTemplate x:DataType="beacons:EncryptedTlmEddystoneFrame">
-                    <VerticalStackLayout Padding="0,4">
-                        <Label Text="Eddystone TLM (encrypted)" Style="{StaticResource FrameTitle}" />
-                        <Label Style="{StaticResource FrameValue}" Text="{Binding EncryptedDataAsString}" />
-                        <Label Style="{StaticResource FrameValue}" Text="{Binding Salt, StringFormat='Salt: {0:X4}'}" />
-                    </VerticalStackLayout>
+                    <Border Style="{StaticResource FramePanel}">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="Eddystone TLM (encrypted)" Style="{StaticResource SectionLabel}" />
+                            <views:ValueRow Title="Data" Value="{Binding EncryptedDataAsString}" />
+                            <views:ValueRow Title="Salt" Value="{Binding Salt, StringFormat='{0:X4}'}" />
+                        </VerticalStackLayout>
+                    </Border>
                 </DataTemplate>
             </views:FrameTemplateSelector.EncryptedTlmTemplate>
 
             <views:FrameTemplateSelector.EidTemplate>
                 <DataTemplate x:DataType="beacons:EidEddystoneFrame">
-                    <VerticalStackLayout Padding="0,4">
-                        <Label Text="Eddystone EID" Style="{StaticResource FrameTitle}" />
-                        <Label Style="{StaticResource FrameValue}" Text="{Binding EphemeralIdentifierAsString, StringFormat='Ephemeral ID: {0}'}" />
-                        <Label Style="{StaticResource FrameValue}" Text="{Binding RangingData, StringFormat='Tx power at 0 m: {0} dBm'}" />
-                    </VerticalStackLayout>
+                    <Border Style="{StaticResource FramePanel}">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="Eddystone EID" Style="{StaticResource SectionLabel}" />
+                            <views:ValueRow Title="Ephemeral ID" Value="{Binding EphemeralIdentifierAsString}" />
+                            <views:ValueRow Title="Tx power at 0 m" Value="{Binding RangingData, StringFormat='{0} dBm'}" />
+                        </VerticalStackLayout>
+                    </Border>
                 </DataTemplate>
             </views:FrameTemplateSelector.EidTemplate>
 
             <views:FrameTemplateSelector.FindHubTemplate>
                 <DataTemplate x:DataType="beacons:FindHubNetworkFrame">
-                    <VerticalStackLayout Padding="0,4">
-                        <Label Text="Find Hub Network accessory" Style="{StaticResource FrameTitle}" />
-                        <Label Style="{StaticResource FrameValue}" Text="{Binding EphemeralIdentifierAsString, StringFormat='Ephemeral ID: {0}'}" />
-                        <Label Style="{StaticResource FrameValue}" Text="{Binding IsUnwantedTrackingProtectionModeActive, StringFormat='Unwanted tracking protection: {0}'}" />
-                    </VerticalStackLayout>
+                    <Border Style="{StaticResource FramePanel}">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="Find Hub Network accessory" Style="{StaticResource SectionLabel}" />
+                            <views:ValueRow Title="Ephemeral ID" Value="{Binding EphemeralIdentifierAsString}" />
+                            <views:ValueRow Title="Tracking protection" Value="{Binding IsUnwantedTrackingProtectionModeActive, StringFormat='{0}'}" />
+                        </VerticalStackLayout>
+                    </Border>
                 </DataTemplate>
             </views:FrameTemplateSelector.FindHubTemplate>
 
             <views:FrameTemplateSelector.ProximityTemplate>
                 <DataTemplate x:DataType="beacons:ProximityBeaconFrame">
-                    <VerticalStackLayout Padding="0,4">
-                        <Label Text="iBeacon" Style="{StaticResource FrameTitle}" />
-                        <Label Style="{StaticResource FrameValue}" Text="{Binding UuidAsString, StringFormat='UUID: {0}'}" />
-                        <Label Style="{StaticResource FrameValue}">
-                            <Label.FormattedText>
-                                <FormattedString>
-                                    <Span Text="Major: " />
-                                    <Span Text="{Binding Major}" />
-                                    <Span Text="  Minor: " />
-                                    <Span Text="{Binding Minor}" />
-                                </FormattedString>
-                            </Label.FormattedText>
-                        </Label>
-                        <Label Style="{StaticResource FrameValue}" Text="{Binding TxPower, StringFormat='Tx power at 1 m: {0} dBm'}" />
-                    </VerticalStackLayout>
+                    <Border Style="{StaticResource FramePanel}">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="iBeacon" Style="{StaticResource SectionLabel}" />
+                            <views:ValueRow Title="UUID" Value="{Binding UuidAsString}" />
+                            <views:ValueRow Title="Major" Value="{Binding Major, StringFormat='{0}'}" />
+                            <views:ValueRow Title="Minor" Value="{Binding Minor, StringFormat='{0}'}" />
+                            <views:ValueRow Title="Tx power at 1 m" Value="{Binding TxPower, StringFormat='{0} dBm'}" />
+                        </VerticalStackLayout>
+                    </Border>
                 </DataTemplate>
             </views:FrameTemplateSelector.ProximityTemplate>
 
             <views:FrameTemplateSelector.ManufacturerDataTemplate>
                 <DataTemplate x:DataType="beacons:ManufacturerDataFrame">
-                    <VerticalStackLayout Padding="0,4">
-                        <Label Text="Manufacturer data" Style="{StaticResource FrameTitle}" />
-                        <Label Style="{StaticResource FrameValue}">
-                            <Label.FormattedText>
-                                <FormattedString>
-                                    <Span Text="{Binding CompanyId, Converter={StaticResource CompanyIdToText}}" />
-                                    <Span Text=": " />
-                                    <Span Text="{Binding DataAsString}" />
-                                </FormattedString>
-                            </Label.FormattedText>
-                        </Label>
-                    </VerticalStackLayout>
+                    <Border Style="{StaticResource FramePanel}"
+                            IsVisible="{Binding ShowManufacturerData, Source={x:Static services:AppSettings.Current}, x:DataType=services:AppSettings}">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="Manufacturer data" Style="{StaticResource SectionLabel}" />
+                            <views:ValueRow Title="Company" Value="{Binding CompanyId, Converter={StaticResource CompanyIdToText}}" />
+                            <views:ValueRow Title="Data" Value="{Binding DataAsString}" />
+                        </VerticalStackLayout>
+                    </Border>
                 </DataTemplate>
             </views:FrameTemplateSelector.ManufacturerDataTemplate>
 
             <views:FrameTemplateSelector.ServiceDataTemplate>
                 <DataTemplate x:DataType="beacons:ServiceDataFrame">
-                    <VerticalStackLayout Padding="0,4">
-                        <Label Text="Service data" Style="{StaticResource FrameTitle}" />
-                        <Label Style="{StaticResource FrameValue}">
-                            <Label.FormattedText>
-                                <FormattedString>
-                                    <Span Text="{Binding ServiceUuid, Converter={StaticResource ServiceUuidToText}}" />
-                                    <Span Text=": " />
-                                    <Span Text="{Binding DataAsString}" />
-                                </FormattedString>
-                            </Label.FormattedText>
-                        </Label>
-                    </VerticalStackLayout>
+                    <Border Style="{StaticResource FramePanel}"
+                            IsVisible="{Binding ShowServiceData, Source={x:Static services:AppSettings.Current}, x:DataType=services:AppSettings}">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="Service data" Style="{StaticResource SectionLabel}" />
+                            <views:ValueRow Title="Service" Value="{Binding ServiceUuid, Converter={StaticResource ServiceUuidToText}}" />
+                            <views:ValueRow Title="Data" Value="{Binding DataAsString}" />
+                        </VerticalStackLayout>
+                    </Border>
                 </DataTemplate>
             </views:FrameTemplateSelector.ServiceDataTemplate>
 
             <views:FrameTemplateSelector.UnknownTemplate>
                 <DataTemplate x:DataType="beacons:BeaconFrameBase">
-                    <VerticalStackLayout Padding="0,4">
-                        <Label Text="Unknown frame" Style="{StaticResource FrameTitle}" />
-                        <Label Style="{StaticResource FrameValue}" Text="{Binding Payload, Converter={StaticResource BytesToHex}}" />
-                    </VerticalStackLayout>
+                    <Border Style="{StaticResource FramePanel}">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="Unknown frame" Style="{StaticResource SectionLabel}" />
+                            <views:ValueRow Title="Data" Value="{Binding Payload, Converter={StaticResource BytesToHex}}" />
+                        </VerticalStackLayout>
+                    </Border>
                 </DataTemplate>
             </views:FrameTemplateSelector.UnknownTemplate>
         </views:FrameTemplateSelector>
     </ContentPage.Resources>
 
-    <Grid RowDefinitions="Auto,Auto,*" Padding="16" RowSpacing="12">
+    <Grid>
+        <!-- Disabled while a dialog is open, so that the keyboard focus stays in the dialog. -->
+        <Grid RowDefinitions="Auto,Auto,*" IsEnabled="{Binding IsContentEnabled}">
 
-        <!-- Buttons in their own row, so that the title doesn't get squeezed on narrow phone screens. -->
-        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="8">
-            <Image Source="beacon_logo.png" HeightRequest="40" WidthRequest="40" />
-            <Label Grid.Column="1" Text="Bluetooth Beacons" FontSize="22" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
-            <HorizontalStackLayout Grid.Row="1" Grid.ColumnSpan="2" Spacing="8" HorizontalOptions="End">
-                <!-- The button is passed as anchor for the share popover on iPad and Mac. -->
-                <Button x:Name="ExportButton" Text="Export" Command="{Binding ExportCommand}"
-                        CommandParameter="{x:Reference ExportButton}" />
-                <Button Text="Clear" Command="{Binding ClearCommand}" />
-                <Button Text="{Binding StartStopText}" Command="{Binding StartStopCommand}" />
-            </HorizontalStackLayout>
-        </Grid>
+            <!-- Header -->
+            <Grid Background="{StaticResource HeaderBrush}" Padding="16,12">
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="8" MaximumWidthRequest="1000">
+                    <Image Source="beacon_logo.png" HeightRequest="48" WidthRequest="48" VerticalOptions="Center" />
+                    <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                        <Label Text="Universal Beacon" TextColor="White" FontSize="20" FontFamily="OpenSansSemibold"
+                               LineBreakMode="TailTruncation" SemanticProperties.HeadingLevel="Level1" />
+                        <Label Text="{Binding Status}" TextColor="White" FontSize="12" MaxLines="3" LineBreakMode="TailTruncation" />
+                    </VerticalStackLayout>
+                    <ActivityIndicator Grid.Column="2" Color="White" WidthRequest="24" HeightRequest="24" VerticalOptions="Center"
+                                       IsRunning="{Binding IsScanning}" IsVisible="{Binding IsScanning}" />
+                    <ImageButton Grid.Column="3" Source="icon_settings.png" Style="{StaticResource HeaderButton}"
+                                 Command="{Binding OpenSettingsCommand}"
+                                 SemanticProperties.Description="Settings" ToolTipProperties.Text="Settings" />
+                    <ImageButton Grid.Column="4" Source="icon_info.png" Style="{StaticResource HeaderButton}"
+                                 Command="{Binding OpenAboutCommand}"
+                                 SemanticProperties.Description="About" ToolTipProperties.Text="About" />
+                </Grid>
+            </Grid>
 
-        <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-            <Label Text="{Binding Status}" VerticalOptions="Center" />
-            <Label Grid.Column="1" Text="Beacons only" VerticalOptions="Center" />
-            <Switch Grid.Column="2" IsToggled="{Binding ShowBeaconsOnly}" VerticalOptions="Center" />
-        </Grid>
+            <!-- Search, filters and actions -->
+            <Grid Grid.Row="1" Padding="16,12,16,4">
+                <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="8" MaximumWidthRequest="1000">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <SearchBar Text="{Binding SearchText}" Placeholder="Search name, address, UUID or data" VerticalOptions="Center" />
+                        <Button Grid.Column="1" Text="{Binding StartStopText}" Command="{Binding StartStopCommand}"
+                                WidthRequest="120" VerticalOptions="Center">
+                            <Button.Triggers>
+                                <DataTrigger TargetType="Button" Binding="{Binding IsScanning}" Value="True">
+                                    <Setter Property="BackgroundColor" Value="{StaticResource Stop}" />
+                                    <Setter Property="TextColor" Value="White" />
+                                </DataTrigger>
+                            </Button.Triggers>
+                        </Button>
+                    </Grid>
 
-        <!-- KeepScrollOffset: with the default (KeepItemsInView), MAUI on Windows scrolls back to the
-             first item whenever a device is added or removed. -->
-        <CollectionView Grid.Row="2" ItemsSource="{Binding VisibleBeacons}" SelectionMode="None"
-                        ItemsUpdatingScrollMode="KeepScrollOffset">
-            <CollectionView.EmptyView>
-                <Label Text="No devices found yet." HorizontalOptions="Center" VerticalOptions="Center" Opacity="0.6" />
-            </CollectionView.EmptyView>
-            <CollectionView.ItemsLayout>
-                <LinearItemsLayout Orientation="Vertical" ItemSpacing="8" />
-            </CollectionView.ItemsLayout>
-            <CollectionView.ItemTemplate>
-                <DataTemplate x:DataType="beacons:Beacon">
-                    <Border Padding="12" StrokeShape="RoundRectangle 8"
-                            Stroke="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray500}}">
-                        <VerticalStackLayout Spacing="2">
-                            <Grid ColumnDefinitions="*,Auto">
-                                <Label Text="{Binding BeaconType}" FontFamily="OpenSansSemibold" FontSize="16" />
-                                <Label Grid.Column="1" Text="{Binding Rssi, StringFormat='{0} dBm'}" />
-                            </Grid>
-                            <Label Text="{Binding LocalName}" IsVisible="{Binding LocalName, Converter={StaticResource IsNotEmpty}}" />
-                            <Label Text="{Binding BluetoothAddressAsString}" FontSize="12" Opacity="0.7" />
-                            <Label Text="{Binding Timestamp, StringFormat='Last seen: {0:T}'}" FontSize="12" Opacity="0.7" />
-                            <!-- Advertised service UUIDs -->
-                            <FlexLayout Wrap="Wrap" BindableLayout.ItemsSource="{Binding ServiceUuids}">
-                                <BindableLayout.ItemTemplate>
-                                    <DataTemplate x:DataType="sys:Guid">
-                                        <Border Margin="0,2,6,2" Padding="6,1" StrokeShape="RoundRectangle 4"
-                                                Stroke="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray500}}">
-                                            <Label Text="{Binding ., Converter={StaticResource ServiceUuidToText}}" FontSize="12" />
+                    <ScrollView Grid.Row="1" Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+                        <HorizontalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding TypeFilters}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:TypeFilter">
+                                    <Button Text="{Binding Text}" Style="{StaticResource ChipButton}"
+                                            SemanticProperties.Description="{Binding Description}"
+                                            Command="{Binding SelectTypeCommand, Source={RelativeSource AncestorType={x:Type vm:MainViewModel}}, x:DataType=vm:MainViewModel}"
+                                            CommandParameter="{Binding .}">
+                                        <Button.Triggers>
+                                            <DataTrigger TargetType="Button" Binding="{Binding IsSelected}" Value="True">
+                                                <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                                                <Setter Property="BorderColor" Value="{StaticResource Primary}" />
+                                                <Setter Property="TextColor" Value="White" />
+                                            </DataTrigger>
+                                        </Button.Triggers>
+                                    </Button>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </HorizontalStackLayout>
+                    </ScrollView>
+
+                    <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto">
+                        <Label Text="{Binding Summary}" Style="{StaticResource CaptionLabel}" VerticalOptions="Center" />
+                        <!-- The button is passed as anchor for the share popover on iPad and Mac. -->
+                        <Button x:Name="ExportButton" Grid.Column="1" Text="Export" Style="{StaticResource SecondaryButton}"
+                                Command="{Binding ExportCommand}" CommandParameter="{x:Reference ExportButton}"
+                                ToolTipProperties.Text="Save the shown devices as JSON file" />
+                        <Button Grid.Column="2" Text="Clear" Style="{StaticResource SecondaryButton}" Command="{Binding ClearCommand}"
+                                ToolTipProperties.Text="Remove all devices from the list" />
+                    </Grid>
+                </Grid>
+            </Grid>
+
+            <!-- KeepScrollOffset: with the default (KeepItemsInView), MAUI on Windows scrolls back to the
+                 first item whenever a device is added or removed. -->
+            <CollectionView Grid.Row="2" ItemsSource="{Binding VisibleBeacons}" SelectionMode="None"
+                            ItemsUpdatingScrollMode="KeepScrollOffset">
+                <CollectionView.ItemsLayout>
+                    <LinearItemsLayout Orientation="Vertical" ItemSpacing="0" />
+                </CollectionView.ItemsLayout>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="beacons:Beacon">
+                        <Grid Padding="16,4">
+                            <Border Style="{StaticResource Card}" MaximumWidthRequest="1000">
+                                <VerticalStackLayout>
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                        <Border WidthRequest="44" HeightRequest="44" StrokeThickness="0" StrokeShape="RoundRectangle 22"
+                                                VerticalOptions="Start"
+                                                BackgroundColor="{Binding BeaconType, Converter={StaticResource BeaconTypeToColor}}">
+                                            <Image Source="beacon_logo.png" WidthRequest="36" HeightRequest="36" />
                                         </Border>
-                                    </DataTemplate>
-                                </BindableLayout.ItemTemplate>
-                            </FlexLayout>
-                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding BeaconFrames}"
-                                                 BindableLayout.ItemTemplateSelector="{StaticResource FrameTemplateSelector}" />
-                        </VerticalStackLayout>
-                    </Border>
-                </DataTemplate>
-            </CollectionView.ItemTemplate>
-        </CollectionView>
+                                        <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                                            <Label Text="{Binding BeaconType, Converter={StaticResource BeaconTypeToText}}" Style="{StaticResource TitleLabel}" />
+                                            <Label Text="{Binding LocalName}" Style="{StaticResource ValueLabel}"
+                                                   IsVisible="{Binding LocalName, Converter={StaticResource IsNotEmpty}}" />
+                                            <Label Text="{Binding BluetoothAddressAsString}" Style="{StaticResource CaptionLabel}"
+                                                   IsVisible="{Binding ShowAddress, Source={x:Static services:AppSettings.Current}, x:DataType=services:AppSettings}" />
+                                        </VerticalStackLayout>
+                                        <VerticalStackLayout Grid.Column="2" Spacing="4" VerticalOptions="Start">
+                                            <HorizontalStackLayout Spacing="2" HorizontalOptions="End" HeightRequest="20">
+                                                <BoxView Style="{StaticResource SignalBar}" HeightRequest="5"
+                                                         Opacity="{Binding Rssi, Converter={StaticResource RssiToOpacity}, ConverterParameter='-100'}" />
+                                                <BoxView Style="{StaticResource SignalBar}" HeightRequest="9"
+                                                         Opacity="{Binding Rssi, Converter={StaticResource RssiToOpacity}, ConverterParameter='-85'}" />
+                                                <BoxView Style="{StaticResource SignalBar}" HeightRequest="13"
+                                                         Opacity="{Binding Rssi, Converter={StaticResource RssiToOpacity}, ConverterParameter='-75'}" />
+                                                <BoxView Style="{StaticResource SignalBar}" HeightRequest="17"
+                                                         Opacity="{Binding Rssi, Converter={StaticResource RssiToOpacity}, ConverterParameter='-65'}" />
+                                                <Label Text="{Binding Rssi, StringFormat='{0} dBm'}" Style="{StaticResource ValueLabel}"
+                                                       Margin="6,0,0,0" VerticalOptions="End" />
+                                            </HorizontalStackLayout>
+                                            <Label Text="{Binding Timestamp, StringFormat='{0:T}'}" Style="{StaticResource CaptionLabel}" HorizontalOptions="End"
+                                                   IsVisible="{Binding ShowLastSeen, Source={x:Static services:AppSettings.Current}, x:DataType=services:AppSettings}" />
+                                        </VerticalStackLayout>
+                                    </Grid>
+
+                                    <!-- Advertised service UUIDs -->
+                                    <FlexLayout Wrap="Wrap" BindableLayout.ItemsSource="{Binding ServiceUuids}"
+                                                IsVisible="{Binding ShowServiceUuids, Source={x:Static services:AppSettings.Current}, x:DataType=services:AppSettings}">
+                                        <BindableLayout.ItemTemplate>
+                                            <DataTemplate x:DataType="sys:Guid">
+                                                <Border Margin="0,8,6,0" Padding="8,2" StrokeShape="RoundRectangle 10"
+                                                        Stroke="{AppThemeBinding Light={StaticResource CardStrokeLight}, Dark={StaticResource CardStrokeDark}}">
+                                                    <Label Text="{Binding ., Converter={StaticResource ServiceUuidToText}}" Style="{StaticResource CaptionLabel}" />
+                                                </Border>
+                                            </DataTemplate>
+                                        </BindableLayout.ItemTemplate>
+                                    </FlexLayout>
+
+                                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding BeaconFrames}"
+                                                         BindableLayout.ItemTemplateSelector="{StaticResource FrameTemplateSelector}" />
+                                </VerticalStackLayout>
+                            </Border>
+                        </Grid>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+
+            <VerticalStackLayout Grid.Row="2" IsVisible="{Binding IsListEmpty}" InputTransparent="True" Spacing="8" Padding="32"
+                                 VerticalOptions="Center" HorizontalOptions="Center" MaximumWidthRequest="420">
+                <Border WidthRequest="88" HeightRequest="88" StrokeThickness="0" StrokeShape="RoundRectangle 44"
+                        Background="{StaticResource HeaderBrush}" HorizontalOptions="Center">
+                    <Image Source="beacon_logo.png" WidthRequest="72" HeightRequest="72" />
+                </Border>
+                <Label Text="{Binding EmptyTitle}" Style="{StaticResource TitleLabel}" HorizontalTextAlignment="Center" />
+                <Label Text="{Binding EmptyText}" Style="{StaticResource CaptionLabel}" HorizontalTextAlignment="Center" />
+            </VerticalStackLayout>
+        </Grid>
+
+        <!-- Settings and about dialogs -->
+        <Grid IsVisible="{Binding IsDialogOpen}">
+            <BoxView Color="#99000000" BackgroundColor="Transparent">
+                <BoxView.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding CloseDialogCommand}" />
+                </BoxView.GestureRecognizers>
+            </BoxView>
+            <Border Style="{StaticResource Card}" Margin="16" Padding="20" MaximumWidthRequest="480" VerticalOptions="Center">
+                <Grid RowDefinitions="Auto,*,Auto" RowSpacing="16">
+                    <Grid>
+                        <Label Text="Settings" Style="{StaticResource TitleLabel}" FontSize="20" IsVisible="{Binding IsSettingsOpen}" />
+                        <Label Text="About" Style="{StaticResource TitleLabel}" FontSize="20" IsVisible="{Binding IsAboutOpen}" />
+                    </Grid>
+                    <ScrollView Grid.Row="1" IsVisible="{Binding IsSettingsOpen}">
+                        <views:SettingsView Padding="0,0,16,0" />
+                    </ScrollView>
+                    <ScrollView Grid.Row="1" IsVisible="{Binding IsAboutOpen}">
+                        <views:AboutView Padding="0,0,16,0" />
+                    </ScrollView>
+                    <Button x:Name="CloseButton" Grid.Row="2" Text="Close" Command="{Binding CloseDialogCommand}" HorizontalOptions="End" WidthRequest="100" />
+                </Grid>
+            </Border>
+        </Grid>
     </Grid>
 
 </ContentPage>

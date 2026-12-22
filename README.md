@@ -192,7 +192,7 @@ Not using one of the supported platforms? Implement `IBluetoothPacketProvider` y
 
 ## Example App
 
-The [UniversalBeacon.Sample](https://github.com/andijakl/universal-beacon/tree/master/samples/UniversalBeacon.Sample) .NET MAUI app (.NET 11) runs on Android, iOS, Mac Catalyst and Windows. It continuously scans for Bluetooth LE advertisements, clusters them into beacons and displays the parsed contents of all known frame types. For other devices, it shows the name, service UUIDs, manufacturer data and service data. Use the "Beacons only" switch to hide devices that aren't beacons; devices that haven't been seen for a minute are removed. "Export" saves the shown devices with all parsed values and raw data as JSON file and opens the share dialog.
+The [UniversalBeacon.Sample](https://github.com/andijakl/universal-beacon/tree/master/samples/UniversalBeacon.Sample) .NET MAUI app (.NET 11) runs on Android, iOS, Mac Catalyst and Windows. It continuously scans for Bluetooth LE advertisements, clusters them into beacons and displays the parsed contents of all known frame types. For other devices, it shows the name, service UUIDs, manufacturer data and service data. Search and filter the list by device type; the settings define which details are shown, the minimum signal strength, when devices that are no longer seen are removed (by default, after a minute) and the theme. "Export" saves the shown devices with all parsed values and raw data as JSON file and opens the share dialog.
 
 Make sure your device has Bluetooth LE capable hardware and that Bluetooth is turned on. On Android, the app asks for the "Nearby devices" and location permissions.
 
@@ -236,6 +236,10 @@ dotnet add package UniversalBeaconLibrary
 
 
 ## Version History
+
+### Unreleased
+
+* Example app: new design with header, search, device type filters, settings (details to show, minimum signal strength, device timeout, theme) and an about dialog
 
 ### 4.3.0 - December 2026
 * New native macOS target (`net10.0-macos`) with the CoreBluetooth-based `CocoaBluetoothPacketProvider`, for apps that target `net10.0-macos`, e.g. AppKit apps

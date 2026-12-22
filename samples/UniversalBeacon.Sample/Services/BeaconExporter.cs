@@ -117,7 +117,7 @@ public static class BeaconExporter
     /// <summary>
     /// The parsed values of the frame, formatted with the invariant culture.
     /// </summary>
-    private static Dictionary<string, string> FrameValues(BeaconFrameBase frame)
+    internal static Dictionary<string, string> FrameValues(BeaconFrameBase frame)
     {
         static string Format(IFormattable value) => value.ToString(null, CultureInfo.InvariantCulture);
 
