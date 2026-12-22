@@ -84,16 +84,14 @@ public partial class MainViewModel : ObservableObject
     public partial string Status { get; set; } = "Ready to scan";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsDialogOpen), nameof(IsContentEnabled))]
+    [NotifyPropertyChangedFor(nameof(IsDialogOpen))]
     public partial bool IsSettingsOpen { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsDialogOpen), nameof(IsContentEnabled))]
+    [NotifyPropertyChangedFor(nameof(IsDialogOpen))]
     public partial bool IsAboutOpen { get; set; }
 
     public bool IsDialogOpen => IsSettingsOpen || IsAboutOpen;
-
-    public bool IsContentEnabled => !IsDialogOpen;
 
     public string StartStopText => IsScanning ? "Stop scan" : "Start scan";
 

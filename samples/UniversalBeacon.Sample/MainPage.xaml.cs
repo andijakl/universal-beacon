@@ -11,6 +11,25 @@ public partial class MainPage : ContentPage
         InitializeComponent();
         _viewModel = viewModel;
         BindingContext = viewModel;
+
+        // Move the keyboard focus into the dialog.
+        viewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MainViewModel.IsDialogOpen) && viewModel.IsDialogOpen)
+            {
+                Dispatcher.Dispatch(() => CloseButton.Focus());
+            }
+        };
+#if WINDOWS
+        // ... and keep it there while pressing Tab.
+        DialogLayer.HandlerChanged += (_, _) =>
+        {
+            if (DialogLayer.Handler?.PlatformView is Microsoft.UI.Xaml.UIElement dialog)
+            {
+                dialog.TabFocusNavigation = Microsoft.UI.Xaml.Input.KeyboardNavigationMode.Cycle;
+            }
+        };
+#endif
     }
 
     /// <summary>
