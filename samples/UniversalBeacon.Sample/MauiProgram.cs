@@ -1,6 +1,7 @@
 ﻿using Microsoft.Extensions.Logging;
 using UniversalBeacon.Library.Core.Entities;
 using UniversalBeacon.Library.Core.Interfaces;
+using UniversalBeacon.Sample.Services;
 using UniversalBeacon.Sample.ViewModels;
 
 namespace UniversalBeacon.Sample;
@@ -27,6 +28,8 @@ public static class MauiProgram
 #elif WINDOWS
         builder.Services.AddSingleton<IBluetoothPacketProvider, UniversalBeacon.Library.WindowsBluetoothPacketProvider>();
 #endif
+        // Simulated devices instead of real ones - this replaces the registration above.
+        if (DemoPacketProvider.IsEnabled) builder.Services.AddSingleton<IBluetoothPacketProvider, DemoPacketProvider>();
 
         // The beacon manager clusters the received advertisements into beacons.
         // Received packets are processed on the UI thread, as the beacon list is bound to the UI.

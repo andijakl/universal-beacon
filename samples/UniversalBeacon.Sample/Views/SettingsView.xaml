@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:services="clr-namespace:UniversalBeacon.Sample.Services"
+             x:Class="UniversalBeacon.Sample.Views.SettingsView"
+             x:DataType="services:AppSettings">
+
+    <VerticalStackLayout Spacing="4">
+
+        <Label Text="Show for each device" Style="{StaticResource SectionLabel}" />
+        <Grid ColumnDefinitions="*,Auto" RowDefinitions="44,44,44,44,44" ColumnSpacing="12">
+            <Label Text="Bluetooth address" Style="{StaticResource ValueLabel}" VerticalOptions="Center" />
+            <Switch Grid.Column="1" IsToggled="{Binding ShowAddress}" VerticalOptions="Center"
+                    SemanticProperties.Description="Show Bluetooth address" />
+            <Label Grid.Row="1" Text="Time last seen" Style="{StaticResource ValueLabel}" VerticalOptions="Center" />
+            <Switch Grid.Row="1" Grid.Column="1" IsToggled="{Binding ShowLastSeen}" VerticalOptions="Center"
+                    SemanticProperties.Description="Show time last seen" />
+            <Label Grid.Row="2" Text="Service UUIDs" Style="{StaticResource ValueLabel}" VerticalOptions="Center" />
+            <Switch Grid.Row="2" Grid.Column="1" IsToggled="{Binding ShowServiceUuids}" VerticalOptions="Center"
+                    SemanticProperties.Description="Show service UUIDs" />
+            <Label Grid.Row="3" Text="Manufacturer data" Style="{StaticResource ValueLabel}" VerticalOptions="Center" />
+            <Switch Grid.Row="3" Grid.Column="1" IsToggled="{Binding ShowManufacturerData}" VerticalOptions="Center"
+                    SemanticProperties.Description="Show manufacturer data" />
+            <Label Grid.Row="4" Text="Service data" Style="{StaticResource ValueLabel}" VerticalOptions="Center" />
+            <Switch Grid.Row="4" Grid.Column="1" IsToggled="{Binding ShowServiceData}" VerticalOptions="Center"
+                    SemanticProperties.Description="Show service data" />
+        </Grid>
+
+        <Label Text="Device list" Style="{StaticResource SectionLabel}" Margin="0,16,0,8" />
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <Label Text="Minimum signal strength" Style="{StaticResource ValueLabel}" />
+            <Label Grid.Column="1" Text="{Binding MinimumRssiText}" Style="{StaticResource CaptionLabel}" />
+        </Grid>
+        <Slider Minimum="-100" Maximum="-40" Value="{Binding MinimumRssi}"
+                SemanticProperties.Description="Minimum signal strength" />
+        <Label Text="Remove devices that haven't been seen for" Style="{StaticResource ValueLabel}" Margin="0,8,0,0" />
+        <Picker SelectedIndex="{Binding DeviceTimeoutIndex}"
+                SemanticProperties.Description="Remove devices that haven't been seen for">
+            <Picker.Items>
+                <x:String>30 seconds</x:String>
+                <x:String>1 minute</x:String>
+                <x:String>5 minutes</x:String>
+                <x:String>Never remove</x:String>
+            </Picker.Items>
+        </Picker>
+
+        <Label Text="Appearance" Style="{StaticResource SectionLabel}" Margin="0,16,0,8" />
+        <Picker SelectedIndex="{Binding ThemeIndex}" SemanticProperties.Description="Theme">
+            <Picker.Items>
+                <x:String>Use system theme</x:String>
+                <x:String>Light</x:String>
+                <x:String>Dark</x:String>
+            </Picker.Items>
+        </Picker>
+    </VerticalStackLayout>
+
+</ContentView>

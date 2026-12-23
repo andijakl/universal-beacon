@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="UniversalBeacon.Sample.Views.AboutView">
+
+    <VerticalStackLayout Spacing="8">
+        <Border WidthRequest="88" HeightRequest="88" StrokeThickness="0" StrokeShape="RoundRectangle 20"
+                Background="{StaticResource HeaderBrush}" HorizontalOptions="Center">
+            <Image Source="beacon_logo.png" WidthRequest="72" HeightRequest="72" />
+        </Border>
+        <Label Text="Universal Beacon" Style="{StaticResource TitleLabel}" FontSize="22" HorizontalOptions="Center" />
+        <Label x:Name="VersionLabel" Style="{StaticResource CaptionLabel}" HorizontalOptions="Center" />
+
+        <Label Margin="0,8" Style="{StaticResource ValueLabel}" HorizontalTextAlignment="Center"
+               Text="Example app of the open source Universal Bluetooth Beacon Library for .NET. It scans for Bluetooth LE advertisements and shows the contents of iBeacon and Eddystone beacons, Find Hub accessories and other devices nearby." />
+
+        <Button Text="View on GitHub" Clicked="OnLinkClicked"
+                CommandParameter="https://github.com/andijakl/universal-beacon" />
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+            <Button Text="Report an issue" Style="{StaticResource SecondaryButton}" Clicked="OnLinkClicked"
+                    CommandParameter="https://github.com/andijakl/universal-beacon/issues" />
+            <Button Grid.Column="1" Text="NuGet package" Style="{StaticResource SecondaryButton}" Clicked="OnLinkClicked"
+                    CommandParameter="https://www.nuget.org/packages/UniversalBeaconLibrary" />
+        </Grid>
+        <Label x:Name="LinkErrorLabel" IsVisible="False" Style="{StaticResource CaptionLabel}" HorizontalTextAlignment="Center" />
+
+        <Label Margin="0,8,0,0" Style="{StaticResource CaptionLabel}" HorizontalTextAlignment="Center"
+               Text="Developed by Andreas Jakl, Chris Tacke and Xavier Schott. The library is released under the Apache license, this example app under the GPL v3 license." />
+        <Label Style="{StaticResource CaptionLabel}" HorizontalTextAlignment="Center"
+               Text="iBeacon is a trademark of Apple Inc., Eddystone is a trademark of Google. Bluetooth is a registered trademark of Bluetooth SIG, Inc." />
+    </VerticalStackLayout>
+
+</ContentView>
