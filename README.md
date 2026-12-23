@@ -194,6 +194,16 @@ Not using one of the supported platforms? Implement `IBluetoothPacketProvider` y
 
 The [UniversalBeacon.Sample](https://github.com/andijakl/universal-beacon/tree/master/samples/UniversalBeacon.Sample) .NET MAUI app (.NET 11) runs on Android, iOS, Mac Catalyst and Windows. It continuously scans for Bluetooth LE advertisements, clusters them into beacons and displays the parsed contents of all known frame types. For other devices, it shows the name, service UUIDs, manufacturer data and service data. Search and filter the list by device type; the settings define which details are shown, the minimum signal strength, when devices that are no longer seen are removed (by default, after a minute) and the theme. "Export" saves the shown devices with all parsed values and raw data as JSON file and opens the share dialog.
 
+| Light theme | Dark theme |
+| --- | --- |
+| ![Example app on Windows: header, search, type filters and the parsed contents of an iBeacon and an Eddystone beacon](https://raw.githubusercontent.com/andijakl/universal-beacon/master/docs/images/sample-list-light.png) | ![Example app on Windows with the dark theme](https://raw.githubusercontent.com/andijakl/universal-beacon/master/docs/images/sample-list-dark.png) |
+
+| Settings | About |
+| --- | --- |
+| ![Settings: details to show, minimum signal strength, device timeout and theme](https://raw.githubusercontent.com/andijakl/universal-beacon/master/docs/images/sample-settings-light.png) | ![About dialog with links to GitHub and NuGet](https://raw.githubusercontent.com/andijakl/universal-beacon/master/docs/images/sample-about-light.png) |
+
+The screenshots show simulated devices. To try the app without Bluetooth hardware, set the environment variable `UNIVERSAL_BEACON_DEMO=1` before starting it.
+
 Make sure your device has Bluetooth LE capable hardware and that Bluetooth is turned on. On Android, the app asks for the "Nearby devices" and location permissions.
 
 The previous Windows 10 UWP example app ("Bluetooth Beacon Interactor") and the Xamarin samples have been replaced by the .NET MAUI app.
@@ -240,6 +250,7 @@ dotnet add package UniversalBeaconLibrary
 ### Unreleased
 
 * Example app: new design with header, search, device type filters, settings (details to show, minimum signal strength, device timeout, theme) and an about dialog
+* Example app: demo mode with simulated devices (environment variable `UNIVERSAL_BEACON_DEMO=1`)
 
 ### 4.3.0 - December 2026
 * New native macOS target (`net10.0-macos`) with the CoreBluetooth-based `CocoaBluetoothPacketProvider`, for apps that target `net10.0-macos`, e.g. AppKit apps
